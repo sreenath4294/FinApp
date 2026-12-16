@@ -1,15 +1,15 @@
-package com.project.finapp
+package com.project.finapp.security
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import java.security.KeyStore
+import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import java.security.KeyStore
-import java.security.SecureRandom
 
 object DbKeyManager {
     private const val KEYSTORE = "AndroidKeyStore"

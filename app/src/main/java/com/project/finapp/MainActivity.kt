@@ -4,8 +4,6 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +62,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -79,6 +76,8 @@ import com.project.finapp.domain.Summary
 import com.project.finapp.domain.UpcomingItem
 import com.project.finapp.domain.forecast
 import com.project.finapp.domain.summarize
+import com.project.finapp.security.DbKeyManager
+import com.project.finapp.security.showUnlockPrompt
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -154,45 +153,6 @@ fun LockScreen(onUnlocked: () -> Unit) {
             }
         }
     }
-}
-
-fun showUnlockPrompt(
-    activity: FragmentActivity,
-    onSuccess: () -> Unit,
-    onError: (String) -> Unit
-) {
-    val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-
-    val status = BiometricManager.from(activity).canAuthenticate(authenticators)
-    if (status != BiometricManager.BIOMETRIC_SUCCESS) {
-        onError(
-            "No screen lock found. Set a PIN, pattern, or fingerprint in " +
-                    "device settings, then tap Unlock. (code $status)"
-        )
-        return
-    }
-
-    val prompt = BiometricPrompt(
-        activity,
-        ContextCompat.getMainExecutor(activity),
-        object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                onSuccess()
-            }
-
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                onError(errString.toString())
-            }
-        }
-    )
-
-    val info = BiometricPrompt.PromptInfo.Builder()
-        .setTitle("Unlock Finance Tracker")
-        .setAllowedAuthenticators(authenticators)
-        .build()
-
-    prompt.authenticate(info)
 }
 
 // ---------- Theme and colors ----------
