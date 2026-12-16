@@ -67,6 +67,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import com.project.finapp.config.CURRENCY
+import com.project.finapp.data.TransactionRepository
 import com.project.finapp.data.local.AppDatabase
 import com.project.finapp.data.model.Frequency
 import com.project.finapp.data.model.Transaction
@@ -78,6 +79,7 @@ import com.project.finapp.domain.forecast
 import com.project.finapp.domain.summarize
 import com.project.finapp.security.DbKeyManager
 import com.project.finapp.security.showUnlockPrompt
+import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -95,7 +97,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private val vm by viewModels<FinanceViewModel> {
-        viewModelFactory { initializer { FinanceViewModel(db.dao()) } }
+        viewModelFactory {
+            initializer { FinanceViewModel(TransactionRepository(db.dao())) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
