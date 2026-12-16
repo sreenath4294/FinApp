@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.finance"
+    namespace = "com.project.finapp"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.finance"
+        applicationId = "com.project.finapp"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -40,4 +40,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
+    implementation("net.zetetic:sqlcipher-android:4.6.1")
+    implementation("androidx.sqlite:sqlite-ktx:2.4.0")
+    implementation("androidx.biometric:biometric:1.1.0")
 }

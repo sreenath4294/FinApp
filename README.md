@@ -33,7 +33,7 @@ An Android app to track income, expenses, savings, and investments, and to forec
 
 1. Clone the repository and switch to the `develop` branch:
    ```bash
-   git clone https://github.com/YOUR_USERNAME/FinApp.git
+   git clone https://github.com/sreenath4294/FinApp.git
    cd FinApp
    git checkout develop
    ```
