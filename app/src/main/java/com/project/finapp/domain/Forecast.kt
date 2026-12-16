@@ -1,13 +1,18 @@
 package com.project.finapp.domain
 
-import com.project.finapp.Frequency
-import com.project.finapp.Transaction
-import com.project.finapp.TxType
+import com.project.finapp.data.model.Frequency
+import com.project.finapp.data.model.Transaction
+import com.project.finapp.data.model.TxType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-data class UpcomingItem(val title: String, val amount: Double, val date: LocalDate, val type: TxType)
+data class UpcomingItem(
+    val title: String,
+    val amount: Double,
+    val date: LocalDate,
+    val type: TxType
+)
 
 data class Forecast(
     val horizonDays: Long,
@@ -28,7 +33,11 @@ private fun LocalDate.step(f: Frequency): LocalDate = when (f) {
     Frequency.NONE -> this
 }
 
-fun forecast(txs: List<Transaction>, days: Long = 30, available: Double = summarize(txs).available): Forecast {
+fun forecast(
+    txs: List<Transaction>,
+    days: Long = 30,
+    available: Double = summarize(txs).available
+): Forecast {
     val today = LocalDate.now()
     val end = today.plusDays(days)
 

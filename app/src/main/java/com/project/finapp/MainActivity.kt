@@ -8,7 +8,20 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,8 +29,30 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,14 +69,19 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import com.project.finapp.config.CURRENCY
+import com.project.finapp.data.local.AppDatabase
+import com.project.finapp.data.model.Frequency
+import com.project.finapp.data.model.Transaction
+import com.project.finapp.data.model.TxType
 import com.project.finapp.domain.Forecast
 import com.project.finapp.domain.Summary
 import com.project.finapp.domain.UpcomingItem
 import com.project.finapp.domain.forecast
 import com.project.finapp.domain.summarize
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 class MainActivity : FragmentActivity() {
 
@@ -63,7 +103,10 @@ class MainActivity : FragmentActivity() {
         System.loadLibrary("sqlcipher")
         super.onCreate(savedInstanceState)
         // Blocks screenshots, screen recording, and recent-apps previews
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
 
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme) {
@@ -222,7 +265,9 @@ fun FinanceScreen(vm: FinanceViewModel) {
         }
     ) { pad ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(pad),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(pad),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -296,7 +341,11 @@ fun BalanceHeader(s: Summary) {
 @Composable
 fun StatPill(label: String, value: Double, accent: Color, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(label, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall)
+        Text(
+            label,
+            color = Color.White.copy(alpha = 0.75f),
+            style = MaterialTheme.typography.labelSmall
+        )
         Text(
             money(value),
             color = accent,
@@ -341,7 +390,9 @@ fun ForecastCard(f: Forecast, available: Double) {
             )
             LinearProgressIndicator(
                 progress = used,
-                modifier = Modifier.fillMaxWidth().height(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp),
                 color = if (used < 0.8f) GREEN else RED,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
@@ -359,7 +410,11 @@ fun ForecastCard(f: Forecast, available: Double) {
 }
 
 @Composable
-fun LabeledRow(label: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
+fun LabeledRow(
+    label: String,
+    value: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             label,
@@ -519,7 +574,9 @@ fun EmptyState(all: Boolean) {
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(28.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
