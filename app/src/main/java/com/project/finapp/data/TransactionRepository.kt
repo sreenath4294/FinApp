@@ -10,5 +10,7 @@ class TransactionRepository(private val dao: TransactionDao) {
 
     suspend fun add(t: Transaction) = dao.insert(t)
 
+    suspend fun update(t: Transaction) = dao.update(t)
+
     suspend fun delete(t: Transaction) = dao.delete(t)
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +29,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 @Composable
-fun TransactionRow(t: Transaction, onDelete: () -> Unit) {
+fun TransactionRow(t: Transaction, onEdit: () -> Unit, onDelete: () -> Unit) {
     val color = typeColor(t.type)
     val sign = if (t.type == TxType.INCOME) "+" else "-"
     val date = Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -39,6 +40,7 @@ fun TransactionRow(t: Transaction, onDelete: () -> Unit) {
         if (t.note.isNotBlank()) add(t.note)
     }.joinToString(" · ")
 
+    // The card itself has no click action, so a stray tap does nothing
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
@@ -74,6 +76,13 @@ fun TransactionRow(t: Transaction, onDelete: () -> Unit) {
                 color = color,
                 fontWeight = FontWeight.SemiBold
             )
+            IconButton(onClick = onEdit) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = "Edit",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Default.Delete,

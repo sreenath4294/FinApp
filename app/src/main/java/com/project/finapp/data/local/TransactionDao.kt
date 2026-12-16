@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import com.project.finapp.data.model.Transaction
 import kotlinx.coroutines.flow.Flow
 
@@ -14,6 +15,9 @@ interface TransactionDao {
 
     @Insert
     suspend fun insert(t: Transaction)
+
+    @Update
+    suspend fun update(t: Transaction)
 
     @Delete
     suspend fun delete(t: Transaction)

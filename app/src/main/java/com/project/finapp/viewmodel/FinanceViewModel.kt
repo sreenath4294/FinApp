@@ -17,5 +17,7 @@ class FinanceViewModel(private val repository: TransactionRepository) : ViewMode
 
     fun add(t: Transaction) = viewModelScope.launch { repository.add(t) }
 
+    fun update(t: Transaction) = viewModelScope.launch { repository.update(t) }
+
     fun delete(t: Transaction) = viewModelScope.launch { repository.delete(t) }
 }
