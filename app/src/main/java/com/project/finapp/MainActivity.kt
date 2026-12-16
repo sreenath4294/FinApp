@@ -4,38 +4,28 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -50,14 +40,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.initializer
@@ -69,25 +55,21 @@ import com.project.finapp.data.local.AppDatabase
 import com.project.finapp.data.model.Frequency
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TxType
-import com.project.finapp.domain.Forecast
-import com.project.finapp.domain.Summary
-import com.project.finapp.domain.UpcomingItem
 import com.project.finapp.domain.forecast
 import com.project.finapp.domain.summarize
 import com.project.finapp.security.DbKeyManager
 import com.project.finapp.security.showUnlockPrompt
-import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.freqLabel
-import com.project.finapp.ui.common.money
-import com.project.finapp.ui.common.typeColor
 import com.project.finapp.ui.common.typeLabel
+import com.project.finapp.ui.components.BalanceHeader
+import com.project.finapp.ui.common.EmptyState
+import com.project.finapp.ui.components.FilterRow
+import com.project.finapp.ui.components.ForecastCard
+import com.project.finapp.ui.common.SectionTitle
+import com.project.finapp.ui.components.TransactionRow
+import com.project.finapp.ui.components.UpcomingRow
 import com.project.finapp.ui.theme.FinanceTheme
-import com.project.finapp.ui.theme.GREEN
-import com.project.finapp.ui.theme.HEADER_GRADIENT
-import com.project.finapp.ui.theme.RED
 import com.project.finapp.viewmodel.FinanceViewModel
-import java.time.Instant
-import java.time.ZoneId
 
 class MainActivity : FragmentActivity() {
 
@@ -220,301 +202,6 @@ fun FinanceScreen(vm: FinanceViewModel) {
             onDismiss = { showAdd = false },
             onSave = { vm.add(it); showAdd = false }
         )
-    }
-}
-
-// ---------- Components ----------
-
-@Composable
-fun BalanceHeader(s: Summary) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(HEADER_GRADIENT))
-            .padding(24.dp)
-    ) {
-        Column {
-            Text(
-                "Available balance",
-                color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.labelLarge
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                money(s.available),
-                color = Color.White,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth()) {
-                StatPill("Income", s.income, Color(0xFFA5D6A7), Modifier.weight(1f))
-                StatPill("Spent", s.expenses, Color(0xFFEF9A9A), Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                StatPill("Saved", s.saved, Color(0xFF90CAF9), Modifier.weight(1f))
-                StatPill("Invested", s.invested, Color(0xFFCE93D8), Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-fun StatPill(label: String, value: Double, accent: Color, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(
-            label,
-            color = Color.White.copy(alpha = 0.75f),
-            style = MaterialTheme.typography.labelSmall
-        )
-        Text(
-            money(value),
-            color = accent,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-fun ForecastCard(f: Forecast, available: Double) {
-    val planned = f.committedOutflows + f.projectedVariableSpend
-    val funds = available + f.expectedIncome
-    val used = if (funds > 0) (planned / funds).toFloat().coerceIn(0f, 1f) else 1f
-    val positive = f.projectedBalance >= 0
-
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(
-            Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                "Next ${f.horizonDays} days",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                money(f.projectedBalance),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (positive) GREEN else RED
-            )
-            Text(
-                "Projected balance",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            LinearProgressIndicator(
-                progress = used,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp),
-                color = if (used < 0.8f) GREEN else RED,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-            Text(
-                "Planned outflows use ${(used * 100).toInt()}% of your available funds",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            LabeledRow("Expected income", money(f.expectedIncome), GREEN)
-            LabeledRow("Scheduled payments", money(f.committedOutflows))
-            LabeledRow("Everyday spending (est.)", money(f.projectedVariableSpend))
-        }
-    }
-}
-
-@Composable
-fun LabeledRow(
-    label: String,
-    value: String,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = valueColor
-        )
-    }
-}
-
-@Composable
-fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 4.dp)
-    )
-}
-
-@Composable
-fun UpcomingRow(u: UpcomingItem) {
-    val color = typeColor(u.type)
-    val sign = if (u.type == TxType.INCOME) "+" else "-"
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(color.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    u.date.dayOfMonth.toString(),
-                    color = color,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    u.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    u.date.format(DAY_MONTH),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                "$sign${money(u.amount)}",
-                color = color,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun FilterRow(selected: TxType?, onSelect: (TxType?) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = selected == null,
-            onClick = { onSelect(null) },
-            label = { Text("All") }
-        )
-        TxType.entries.forEach { t ->
-            FilterChip(
-                selected = selected == t,
-                onClick = { onSelect(if (selected == t) null else t) },
-                label = { Text(typeLabel(t)) }
-            )
-        }
-    }
-}
-
-@Composable
-fun TransactionRow(t: Transaction, onDelete: () -> Unit) {
-    val color = typeColor(t.type)
-    val sign = if (t.type == TxType.INCOME) "+" else "-"
-    val date = Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate()
-    val subtitle = buildList {
-        add(typeLabel(t.type))
-        add(date.format(DAY_MONTH))
-        if (t.frequency != Frequency.NONE) add(freqLabel(t.frequency).lowercase() + " repeat")
-        if (t.note.isNotBlank()) add(t.note)
-    }.joinToString(" · ")
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .width(4.dp)
-                    .height(44.dp)
-                    .background(color, RoundedCornerShape(2.dp))
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    t.category,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                "$sign${money(t.amount)}",
-                color = color,
-                fontWeight = FontWeight.SemiBold
-            )
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun EmptyState(all: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                if (all) "No entries yet" else "Nothing in this category",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Tap Add entry to log income, spending, savings or investments.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
     }
 }
 
