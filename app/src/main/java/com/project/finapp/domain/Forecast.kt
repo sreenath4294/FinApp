@@ -1,12 +1,11 @@
-package com.project.finapp
+package com.project.finapp.domain
 
+import com.project.finapp.Frequency
+import com.project.finapp.Transaction
+import com.project.finapp.TxType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-
-data class Summary(val income: Double, val expenses: Double, val saved: Double, val invested: Double) {
-    val available get() = income - expenses - saved - invested
-}
 
 data class UpcomingItem(val title: String, val amount: Double, val date: LocalDate, val type: TxType)
 
@@ -29,17 +28,11 @@ private fun LocalDate.step(f: Frequency): LocalDate = when (f) {
     Frequency.NONE -> this
 }
 
-fun summarize(txs: List<Transaction>): Summary {
-    val actual = txs.filter { it.frequency == Frequency.NONE }
-    fun sum(t: TxType) = actual.filter { it.type == t }.sumOf { it.amount }
-    return Summary(sum(TxType.INCOME), sum(TxType.EXPENSE), sum(TxType.SAVING), sum(TxType.INVESTMENT))
-}
-
-fun forecast(txs: List<Transaction>, days: Long = 30): Forecast {
+fun forecast(txs: List<Transaction>, days: Long = 30, available: Double = summarize(txs).available): Forecast {
     val today = LocalDate.now()
     val end = today.plusDays(days)
 
-    // 1. Expand scheduled items (bills, SIPs, EMIs, subscriptions) into dated occurrences
+    // 1. Expand scheduled items into dated occurrences
     val upcoming = txs.filter { it.frequency != Frequency.NONE }.flatMap { t ->
         val items = mutableListOf<UpcomingItem>()
         var d = (t.nextDue ?: t.date).toDate()
@@ -64,8 +57,7 @@ fun forecast(txs: List<Transaction>, days: Long = 30): Forecast {
     }
     val projectedVariable = recentVariable.sumOf { it.amount } / 90.0 * days
 
-    val projectedBalance =
-        summarize(txs).available + expectedIncome - committed - projectedVariable
+    val projectedBalance = available + expectedIncome - committed - projectedVariable
 
     return Forecast(days, upcoming, expectedIncome, committed, projectedVariable, projectedBalance)
 }

@@ -37,6 +37,11 @@ import androidx.room.Room
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.project.finapp.domain.Forecast
+import com.project.finapp.domain.Summary
+import com.project.finapp.domain.UpcomingItem
+import com.project.finapp.domain.forecast
+import com.project.finapp.domain.summarize
 
 class MainActivity : FragmentActivity() {
 
@@ -201,7 +206,7 @@ fun FinanceScreen(vm: FinanceViewModel) {
     var showAdd by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf<TxType?>(null) }
     val summary = remember(txs) { summarize(txs) }
-    val fc = remember(txs) { forecast(txs, 30) }
+    val fc = remember(txs) { forecast(txs, 30, summary.available) }
     val visible = remember(txs, selectedType) {
         if (selectedType == null) txs else txs.filter { it.type == selectedType }
     }
