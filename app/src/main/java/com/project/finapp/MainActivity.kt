@@ -5,7 +5,6 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,8 +41,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -79,10 +76,18 @@ import com.project.finapp.domain.forecast
 import com.project.finapp.domain.summarize
 import com.project.finapp.security.DbKeyManager
 import com.project.finapp.security.showUnlockPrompt
+import com.project.finapp.ui.common.DAY_MONTH
+import com.project.finapp.ui.common.freqLabel
+import com.project.finapp.ui.common.money
+import com.project.finapp.ui.common.typeColor
+import com.project.finapp.ui.common.typeLabel
+import com.project.finapp.ui.theme.FinanceTheme
+import com.project.finapp.ui.theme.GREEN
+import com.project.finapp.ui.theme.HEADER_GRADIENT
+import com.project.finapp.ui.theme.RED
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 class MainActivity : FragmentActivity() {
 
@@ -112,7 +117,7 @@ class MainActivity : FragmentActivity() {
         )
 
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme) {
+            FinanceTheme {
                 var unlocked by remember { mutableStateOf(false) }
                 if (unlocked) {
                     FinanceScreen(vm)
@@ -157,52 +162,6 @@ fun LockScreen(onUnlocked: () -> Unit) {
             }
         }
     }
-}
-
-// ---------- Theme and colors ----------
-
-private val LightScheme = lightColorScheme(
-    primary = Color(0xFF0B6E69),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFB2EFE9),
-    background = Color(0xFFF4F7F6),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFE6EEEC),
-    onSurfaceVariant = Color(0xFF4A5C59)
-)
-
-private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF6FD6CF),
-    onPrimary = Color(0xFF00201E),
-    background = Color(0xFF0E1514),
-    surface = Color(0xFF162120),
-    surfaceVariant = Color(0xFF223130),
-    onSurfaceVariant = Color(0xFFBCCBC8)
-)
-
-private val GREEN = Color(0xFF2E7D32)
-private val RED = Color(0xFFC62828)
-private val BLUE = Color(0xFF1565C0)
-private val PURPLE = Color(0xFF6A1B9A)
-private val HEADER_GRADIENT = listOf(Color(0xFF0B6E69), Color(0xFF1B998B))
-private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
-
-fun money(v: Double) = "$CURRENCY%,.2f".format(v)
-
-fun typeColor(t: TxType): Color = when (t) {
-    TxType.INCOME -> GREEN
-    TxType.EXPENSE -> RED
-    TxType.SAVING -> BLUE
-    TxType.INVESTMENT -> PURPLE
-}
-
-fun typeLabel(t: TxType) = t.name.lowercase().replaceFirstChar { it.uppercase() }
-
-fun freqLabel(f: Frequency) = when (f) {
-    Frequency.NONE -> "One-time"
-    Frequency.WEEKLY -> "Weekly"
-    Frequency.MONTHLY -> "Monthly"
-    Frequency.YEARLY -> "Yearly"
 }
 
 // ---------- Screen ----------
