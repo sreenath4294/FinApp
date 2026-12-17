@@ -10,8 +10,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
-import com.project.finapp.config.FORECAST_OPTIONS
 import com.project.finapp.data.AppState
+import com.project.finapp.domain.ForecastPeriod
 import com.project.finapp.security.phoneHasScreenLock
 import com.project.finapp.security.requestDeviceAuth
 import com.project.finapp.ui.dialogs.CurrencyDialog
@@ -22,7 +22,7 @@ fun SettingsScreen(
     state: AppState,
     onOpen: (Route) -> Unit,
     onCurrency: (String) -> Unit,
-    onForecastDays: (Int) -> Unit,
+    onForecastPeriod: (ForecastPeriod) -> Unit,
     onToggleAppLock: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -30,8 +30,7 @@ fun SettingsScreen(
     var editingCurrency by remember { mutableStateOf(false) }
     var showNoLock by remember { mutableStateOf(false) }
 
-    // Turning on needs a screen lock on the phone. Turning off needs the phone unlock,
-    // so someone holding an unlocked phone can't simply switch the lock off.
+    // Turning on needs a screen lock on the phone. Turning off needs the phone unlock.
     fun changeAppLock(enable: Boolean) {
         if (enable && !phoneHasScreenLock(context)) {
             showNoLock = true
@@ -75,21 +74,21 @@ fun SettingsScreen(
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Forecast window",
+                    "Forecast period",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "How far ahead the forecast looks",
+                    "Used on Home and the Forecast page. You can also change it on the Forecast page.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FORECAST_OPTIONS.forEach { days ->
+                    ForecastPeriod.entries.forEach { p ->
                         FilterChip(
-                            selected = state.forecastDays == days,
-                            onClick = { onForecastDays(days) },
-                            label = { Text("$days days") }
+                            selected = state.forecastPeriodKey == p.key,
+                            onClick = { onForecastPeriod(p) },
+                            label = { Text(p.label) }
                         )
                     }
                 }

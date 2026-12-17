@@ -14,9 +14,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Frequency
-import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
-import com.project.finapp.domain.toLocalDate
+import com.project.finapp.domain.Occurrence
 import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.freqLabel
@@ -24,17 +23,17 @@ import com.project.finapp.ui.common.money
 
 @Composable
 fun TransactionRow(
-    t: Transaction,
+    occ: Occurrence,
     type: TransactionType,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val t = occ.source
     val color = type.accent()
     val sign = if (type.direction == Direction.IN) "+" else "-"
-    val date = t.date.toLocalDate()
     val subtitle = buildList {
         add(type.name)
-        add(date.format(DAY_MONTH))
+        add(occ.date.format(DAY_MONTH))
         if (t.frequency != Frequency.NONE) add(freqLabel(t.frequency).lowercase() + " repeat")
         if (t.note.isNotBlank()) add(t.note)
     }.joinToString(" · ")

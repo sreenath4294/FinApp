@@ -1,12 +1,7 @@
 package com.project.finapp.ui.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
@@ -19,11 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.project.finapp.domain.Forecast
+import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.InfoButton
 import com.project.finapp.ui.common.LabeledRow
 import com.project.finapp.ui.common.money
 import com.project.finapp.ui.theme.GREEN
 import com.project.finapp.ui.theme.RED
+import kotlin.math.abs
 
 @Composable
 fun ForecastCard(
@@ -36,6 +33,7 @@ fun ForecastCard(
     val funds = available + f.expectedIncome
     val used = if (funds > 0) (planned / funds).toFloat().coerceIn(0f, 1f) else 1f
     val positive = f.projectedBalance >= 0
+    val dates = f.periodStart.format(DAY_MONTH) + " – " + f.periodEnd.format(DAY_MONTH)
 
     ElevatedCard(
         modifier = Modifier
@@ -48,9 +46,14 @@ fun ForecastCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                "Next ${f.horizonDays} days",
+                f.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                dates,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -62,7 +65,7 @@ fun ForecastCard(
                         color = if (positive) GREEN else RED
                     )
                     Text(
-                        "Projected balance",
+                        "Projected balance at end of period",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -84,9 +87,18 @@ fun ForecastCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
+
+            if (f.bridgeDays > 0) {
+                LabeledRow(
+                    "Until ${f.periodStart.format(DAY_MONTH)}",
+                    signed(f.bridgeNet),
+                    if (f.bridgeNet >= 0) GREEN else RED
+                )
+            }
             LabeledRow("Expected income", money(f.expectedIncome), GREEN)
-            LabeledRow("Scheduled payments", money(f.committedOutflows))
-            LabeledRow("Everyday spending (est.)", money(f.projectedVariableSpend))
+            LabeledRow("Fixed expenses", money(f.committedOutflows))
+            LabeledRow("Anticipated expenses", money(f.projectedVariableSpend))
+
             if (onClick != null) {
                 Text(
                     "Tap for details ›",
@@ -97,3 +109,6 @@ fun ForecastCard(
         }
     }
 }
+
+@Composable
+private fun signed(v: Double): String = (if (v >= 0) "+" else "-") + money(abs(v))

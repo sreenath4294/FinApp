@@ -1,5 +1,6 @@
 package com.project.finapp.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -13,8 +14,12 @@ data class Transaction(
     val amount: Double,
     val category: String,
     val note: String = "",
+    // Start date of the entry (for recurring entries, the first occurrence)
     val date: Long = System.currentTimeMillis(),
     // NONE = one-time entry; anything else = recurring
     val frequency: Frequency = Frequency.NONE,
-    val nextDue: Long? = null
+    val nextDue: Long? = null,
+    // Epoch days of single occurrences deleted from a recurring entry, comma separated
+    @ColumnInfo(name = "skipped_dates", defaultValue = "''")
+    val skippedDates: String = ""
 )

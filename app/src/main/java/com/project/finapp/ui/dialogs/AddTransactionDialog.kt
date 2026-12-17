@@ -173,7 +173,8 @@ fun AddTransactionDialog(
                             note = note,
                             date = date,
                             frequency = freq,
-                            nextDue = if (freq == Frequency.NONE) null else date
+                            nextDue = if (freq == Frequency.NONE) null else date,
+                            skippedDates = initial?.skippedDates ?: ""
                         )
                     )
                 }
