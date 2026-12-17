@@ -22,12 +22,11 @@ import com.project.finapp.ui.common.accent
 
 private val DEFAULT_IDS = TransactionType.DEFAULTS.map { it.id }.toSet()
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TypesScreen(
     types: List<TransactionType>,
     usedTypeIds: Set<String>,
-    onAdd: (String, Direction) -> Unit,
+    onAdd: (String, Direction, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -74,8 +73,8 @@ fun TypesScreen(
     if (showAdd) {
         AddTypeDialog(
             onDismiss = { showAdd = false },
-            onSave = { name, direction ->
-                onAdd(name, direction)
+            onSave = { name, direction, counts ->
+                onAdd(name, direction, counts)
                 showAdd = false
             }
         )
@@ -107,10 +106,9 @@ private fun TypeRow(
     inUse: Boolean,
     onDelete: () -> Unit
 ) {
-    val effect = if (t.direction == Direction.IN) {
-        "Money in · adds to balance"
-    } else {
-        "Money out · subtracts from balance"
+    val effect = buildString {
+        append(if (t.direction == Direction.IN) "Money in · adds to balance" else "Money out · subtracts from balance")
+        if (t.countsInNetWorth) append("\nCounts toward net worth")
     }
 
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -159,10 +157,11 @@ private fun TypeRow(
 @Composable
 private fun AddTypeDialog(
     onDismiss: () -> Unit,
-    onSave: (String, Direction) -> Unit
+    onSave: (String, Direction, Boolean) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var direction by remember { mutableStateOf(Direction.OUT) }
+    var counts by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -173,7 +172,7 @@ private fun AddTypeDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name (e.g. Loan, Gift, Bonus)") },
+                    label = { Text("Name (e.g. Loan, Gift, Gold)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -194,10 +193,22 @@ private fun AddTypeDialog(
                         label = { Text("Money out") }
                     )
                 }
+                if (direction == Direction.OUT) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = counts, onCheckedChange = { counts = it })
+                        Text(
+                            "Counts toward net worth (like savings or investments)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onSave(name, direction) }) {
+            TextButton(
+                enabled = name.isNotBlank(),
+                onClick = { onSave(name, direction, counts && direction == Direction.OUT) }
+            ) {
                 Text("Save", fontWeight = FontWeight.SemiBold)
             }
         },

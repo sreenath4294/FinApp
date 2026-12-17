@@ -11,7 +11,9 @@ data class UpcomingItem(
     val amount: Double,
     val date: LocalDate,
     val typeId: String,
-    val direction: Direction
+    val direction: Direction,
+    // The saved entry this occurrence comes from, so it can be edited
+    val sourceId: Long
 )
 
 data class Forecast(
@@ -33,31 +35,28 @@ fun forecast(
     val end = today.plusDays(days.toLong())
     val directions = types.associate { it.id to it.direction }
 
-    // 1. Upcoming occurrences: strictly after today, within the window
     val upcoming = txs.flatMap { t ->
         val direction = directions[t.type] ?: return@flatMap emptyList<UpcomingItem>()
         val items = mutableListOf<UpcomingItem>()
         if (t.frequency == Frequency.NONE) {
             val d = t.date.toLocalDate()
             if (d.isAfter(today) && !d.isAfter(end)) {
-                items += UpcomingItem(t.category, t.amount, d, t.type, direction)
+                items += UpcomingItem(t.category, t.amount, d, t.type, direction, t.id)
             }
         } else {
             var d = (t.nextDue ?: t.date).toLocalDate()
             while (!d.isAfter(today)) d = d.step(t.frequency)
             while (!d.isAfter(end)) {
-                items += UpcomingItem(t.category, t.amount, d, t.type, direction)
+                items += UpcomingItem(t.category, t.amount, d, t.type, direction, t.id)
                 d = d.step(t.frequency)
             }
         }
         items
     }.sortedBy { it.date }
 
-    // 2. Scheduled money in and out
     val expectedIncome = upcoming.filter { it.direction == Direction.IN }.sumOf { it.amount }
     val committed = upcoming.filter { it.direction == Direction.OUT }.sumOf { it.amount }
 
-    // 3. Everyday spending: one-time EXPENSE entries from the last 90 days
     val lookback = today.minusDays(90)
     val recentVariable = txs.filter { t ->
         val d = t.date.toLocalDate()
