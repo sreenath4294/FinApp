@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,10 +14,13 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
+import com.project.finapp.data.AppDataRepository
 import com.project.finapp.data.TransactionRepository
 import com.project.finapp.data.local.AppDatabase
+import com.project.finapp.data.local.MIGRATION_1_2
 import com.project.finapp.security.DbKeyManager
-import com.project.finapp.ui.screens.FinanceScreen
+import com.project.finapp.ui.common.LocalCurrency
+import com.project.finapp.ui.screens.AppRoot
 import com.project.finapp.ui.screens.LockScreen
 import com.project.finapp.ui.theme.FinanceTheme
 import com.project.finapp.viewmodel.FinanceViewModel
@@ -24,6 +29,7 @@ class MainActivity : FragmentActivity() {
 
     private val db by lazy {
         Room.databaseBuilder(applicationContext, AppDatabase::class.java, "finance.db")
+            .addMigrations(MIGRATION_1_2)
             .openHelperFactory(
                 net.zetetic.database.sqlcipher.SupportOpenHelperFactory(
                     DbKeyManager.getPassphrase(applicationContext)
@@ -34,7 +40,12 @@ class MainActivity : FragmentActivity() {
 
     private val vm by viewModels<FinanceViewModel> {
         viewModelFactory {
-            initializer { FinanceViewModel(TransactionRepository(db.dao())) }
+            initializer {
+                FinanceViewModel(
+                    TransactionRepository(db.dao()),
+                    AppDataRepository(db.keyValueDao())
+                )
+            }
         }
     }
 
@@ -44,18 +55,18 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
 
         // Blocks screenshots, screen recording, and recent-app previews
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
 
         setContent {
             FinanceTheme {
-                var unlocked by remember { mutableStateOf(false) }
-                if (unlocked) {
-                    FinanceScreen(vm)
-                } else {
-                    LockScreen(onUnlocked = { unlocked = true })
+                val state by vm.appState.collectAsState()
+                CompositionLocalProvider(LocalCurrency provides state.currency) {
+                    var unlocked by remember { mutableStateOf(false) }
+                    if (unlocked) {
+                        AppRoot(vm)
+                    } else {
+                        LockScreen(onUnlocked = { unlocked = true })
+                    }
                 }
             }
         }

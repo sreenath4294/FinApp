@@ -1,0 +1,107 @@
+package com.project.finapp.data
+
+import com.project.finapp.config.DEFAULT_CURRENCY
+import com.project.finapp.config.DEFAULT_FORECAST_DAYS
+import com.project.finapp.data.local.KeyValue
+import com.project.finapp.data.local.KeyValueDao
+import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.Direction
+import com.project.finapp.data.model.Profile
+import com.project.finapp.data.model.TransactionType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class AppState(
+    val profile: Profile = Profile(),
+    val currency: String = DEFAULT_CURRENCY,
+    val forecastDays: Int = DEFAULT_FORECAST_DAYS,
+    val types: List<TransactionType> = TransactionType.DEFAULTS,
+    val categories: List<Category> = emptyList()
+)
+
+class AppDataRepository(private val dao: KeyValueDao) {
+
+    fun observeState(): Flow<AppState> = dao.observeAll().map { rows ->
+        val map = rows.associate { it.key to it.value }
+        AppState(
+            profile = Profile(
+                name = map[KEY_NAME].orEmpty(),
+                gender = map[KEY_GENDER].orEmpty()
+            ),
+            currency = map[KEY_CURRENCY] ?: DEFAULT_CURRENCY,
+            forecastDays = map[KEY_FORECAST_DAYS]?.toIntOrNull() ?: DEFAULT_FORECAST_DAYS,
+            types = map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS,
+            categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: emptyList()
+        )
+    }
+
+    suspend fun saveProfile(p: Profile) {
+        put(KEY_NAME, p.name)
+        put(KEY_GENDER, p.gender)
+    }
+
+    suspend fun saveCurrency(symbol: String) = put(KEY_CURRENCY, symbol)
+
+    suspend fun saveForecastDays(days: Int) = put(KEY_FORECAST_DAYS, days.toString())
+
+    suspend fun saveTypes(types: List<TransactionType>) = put(KEY_TYPES, encodeTypes(types))
+
+    suspend fun saveCategories(categories: List<Category>) =
+        put(KEY_CATEGORIES, encodeCategories(categories))
+
+    private suspend fun put(key: String, value: String) = dao.put(KeyValue(key, value))
+
+    private fun encodeTypes(types: List<TransactionType>): String {
+        val arr = JSONArray()
+        types.forEach { t ->
+            arr.put(
+                JSONObject()
+                    .put("id", t.id)
+                    .put("name", t.name)
+                    .put("direction", t.direction.name)
+                    .put("color", t.colorArgb)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeTypes(json: String): List<TransactionType> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            TransactionType(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                direction = Direction.valueOf(o.getString("direction")),
+                colorArgb = o.getLong("color")
+            )
+        }
+    }
+
+    private fun encodeCategories(categories: List<Category>): String {
+        val arr = JSONArray()
+        categories.forEach { c ->
+            arr.put(JSONObject().put("name", c.name).put("typeId", c.typeId))
+        }
+        return arr.toString()
+    }
+
+    private fun decodeCategories(json: String): List<Category> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            Category(name = o.getString("name"), typeId = o.getString("typeId"))
+        }
+    }
+
+    private companion object {
+        const val KEY_NAME = "profile_name"
+        const val KEY_GENDER = "profile_gender"
+        const val KEY_CURRENCY = "currency"
+        const val KEY_FORECAST_DAYS = "forecast_days"
+        const val KEY_TYPES = "transaction_types"
+        const val KEY_CATEGORIES = "categories"
+    }
+}

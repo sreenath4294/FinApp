@@ -1,0 +1,29 @@
+package com.project.finapp.data.model
+
+enum class Direction { IN, OUT }
+
+data class TransactionType(
+    val id: String,
+    val name: String,
+    val direction: Direction,
+    val colorArgb: Long
+) {
+    companion object {
+        const val INCOME = "INCOME"
+        const val EXPENSE = "EXPENSE"
+        const val SAVING = "SAVING"
+        const val INVESTMENT = "INVESTMENT"
+
+        val DEFAULTS = listOf(
+            TransactionType(INCOME, "Income", Direction.IN, 0xFF2E7D32L),
+            TransactionType(EXPENSE, "Expense", Direction.OUT, 0xFFC62828L),
+            TransactionType(SAVING, "Saving", Direction.OUT, 0xFF1565C0L),
+            TransactionType(INVESTMENT, "Investment", Direction.OUT, 0xFF6A1B9AL)
+        )
+
+        // Colors assigned to user-added types, in order
+        val PALETTE: List<Long> = listOf(
+            0xFFEF6C00L, 0xFF00838FL, 0xFFAD1457L, 0xFF558B2FL, 0xFF4E342EL
+        )
+    }
+}

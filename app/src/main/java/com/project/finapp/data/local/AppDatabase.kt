@@ -5,8 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.project.finapp.data.model.Transaction
 
-@Database(entities = [Transaction::class], version = 1, exportSchema = false)
+@Database(
+    entities = [Transaction::class, KeyValue::class],
+    version = 2,
+    exportSchema = false
+)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): TransactionDao
+    abstract fun keyValueDao(): KeyValueDao
 }

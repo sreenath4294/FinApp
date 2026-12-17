@@ -2,22 +2,83 @@ package com.project.finapp.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.project.finapp.config.DEFAULT_CURRENCY
+import com.project.finapp.data.AppDataRepository
+import com.project.finapp.data.AppState
 import com.project.finapp.data.TransactionRepository
+import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.Direction
+import com.project.finapp.data.model.Profile
 import com.project.finapp.data.model.Transaction
+import com.project.finapp.data.model.TransactionType
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.UUID
 
-class FinanceViewModel(private val repository: TransactionRepository) : ViewModel() {
+class FinanceViewModel(
+    private val transactions: TransactionRepository,
+    private val appData: AppDataRepository
+) : ViewModel() {
 
-    val transactions: StateFlow<List<Transaction>> =
-        repository.observeAll()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val txs: StateFlow<List<Transaction>> = transactions.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun add(t: Transaction) = viewModelScope.launch { repository.add(t) }
+    val appState: StateFlow<AppState> = appData.observeState()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState())
 
-    fun update(t: Transaction) = viewModelScope.launch { repository.update(t) }
+    // ----- Transactions -----
 
-    fun delete(t: Transaction) = viewModelScope.launch { repository.delete(t) }
+    fun addTransaction(t: Transaction) = viewModelScope.launch { transactions.add(t) }
+
+    fun updateTransaction(t: Transaction) = viewModelScope.launch { transactions.update(t) }
+
+    fun deleteTransaction(t: Transaction) = viewModelScope.launch { transactions.delete(t) }
+
+    // ----- Profile and settings -----
+
+    fun saveProfile(p: Profile) = viewModelScope.launch { appData.saveProfile(p) }
+
+    fun setCurrency(symbol: String) = viewModelScope.launch {
+        appData.saveCurrency(symbol.trim().ifBlank { DEFAULT_CURRENCY })
+    }
+
+    fun setForecastDays(days: Int) = viewModelScope.launch { appData.saveForecastDays(days) }
+
+    // ----- Transaction types -----
+
+    fun addType(name: String, direction: Direction) = viewModelScope.launch {
+        val current = appState.value.types
+        val color = TransactionType.PALETTE[current.size % TransactionType.PALETTE.size]
+        val id = "CUSTOM_" + UUID.randomUUID().toString().take(8).uppercase()
+        appData.saveTypes(current + TransactionType(id, name.trim(), direction, color))
+    }
+
+    fun deleteType(id: String) = viewModelScope.launch {
+        val isDefault = TransactionType.DEFAULTS.any { it.id == id }
+        val inUse = txs.value.any { it.type == id }
+        if (isDefault || inUse) return@launch
+
+        val current = appState.value
+        appData.saveTypes(current.types.filterNot { it.id == id })
+        // Remove categories that belonged to the deleted type
+        appData.saveCategories(current.categories.filterNot { it.typeId == id })
+    }
+
+    // ----- Categories -----
+
+    fun addCategory(name: String, typeId: String) = viewModelScope.launch {
+        val clean = name.trim()
+        if (clean.isBlank()) return@launch
+        val current = appState.value.categories
+        if (current.any { it.typeId == typeId && it.name.equals(clean, ignoreCase = true) }) {
+            return@launch
+        }
+        appData.saveCategories(current + Category(clean, typeId))
+    }
+
+    fun deleteCategory(c: Category) = viewModelScope.launch {
+        appData.saveCategories(appState.value.categories - c)
+    }
 }

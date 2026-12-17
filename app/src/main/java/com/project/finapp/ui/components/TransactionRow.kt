@@ -17,30 +17,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Frequency
 import com.project.finapp.data.model.Transaction
-import com.project.finapp.data.model.TxType
+import com.project.finapp.data.model.TransactionType
+import com.project.finapp.domain.toLocalDate
 import com.project.finapp.ui.common.DAY_MONTH
+import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.freqLabel
 import com.project.finapp.ui.common.money
-import com.project.finapp.ui.common.typeColor
-import com.project.finapp.ui.common.typeLabel
-import java.time.Instant
-import java.time.ZoneId
 
 @Composable
-fun TransactionRow(t: Transaction, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val color = typeColor(t.type)
-    val sign = if (t.type == TxType.INCOME) "+" else "-"
-    val date = Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate()
+fun TransactionRow(
+    t: Transaction,
+    type: TransactionType,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val color = type.accent()
+    val sign = if (type.direction == Direction.IN) "+" else "-"
+    val date = t.date.toLocalDate()
     val subtitle = buildList {
-        add(typeLabel(t.type))
+        add(type.name)
         add(date.format(DAY_MONTH))
         if (t.frequency != Frequency.NONE) add(freqLabel(t.frequency).lowercase() + " repeat")
         if (t.note.isNotBlank()) add(t.note)
     }.joinToString(" · ")
 
-    // The card itself has no click action, so a stray tap does nothing
+    // The card has no click action, so a stray tap does nothing
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)

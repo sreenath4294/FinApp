@@ -25,12 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Transaction
-import com.project.finapp.data.model.TxType
+import com.project.finapp.data.model.TransactionType
 import com.project.finapp.domain.forecast
 import com.project.finapp.domain.summarize
 import com.project.finapp.ui.common.EmptyState
 import com.project.finapp.ui.common.SectionTitle
+import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.money
 import com.project.finapp.ui.components.BalanceHeader
 import com.project.finapp.ui.components.FilterRow
@@ -42,19 +44,25 @@ import com.project.finapp.viewmodel.FinanceViewModel
 
 @Composable
 fun FinanceScreen(vm: FinanceViewModel) {
-    val txs by vm.transactions.collectAsState()
+    val txs by vm.txs.collectAsState()
+    val state by vm.appState.collectAsState()
+
     var showAdd by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Transaction?>(null) }
     var pendingDelete by remember { mutableStateOf<Transaction?>(null) }
-    var selectedType by remember { mutableStateOf<TxType?>(null) }
+    var selectedType by remember { mutableStateOf<String?>(null) }
 
-    val summary = remember(txs) { summarize(txs) }
-    val fc = remember(txs) { forecast(txs, 30, summary.available) }
+    val typesById = remember(state.types) { state.types.associateBy { it.id } }
+    val summary = remember(txs, state.types) { summarize(txs, state.types) }
+    val fc = remember(txs, state.types, state.forecastDays, summary.available) {
+        forecast(txs, state.types, state.forecastDays, summary.available)
+    }
     val visible = remember(txs, selectedType) {
         if (selectedType == null) txs else txs.filter { it.type == selectedType }
     }
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -69,16 +77,24 @@ fun FinanceScreen(vm: FinanceViewModel) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item { BalanceHeader(summary) }
+            item { BalanceHeader(summary, state.types) }
             item { ForecastCard(fc, summary.available) }
 
             if (fc.upcoming.isNotEmpty()) {
                 item { SectionTitle("Coming up") }
-                items(fc.upcoming.take(5)) { UpcomingRow(it) }
+                items(fc.upcoming.take(5)) { u ->
+                    UpcomingRow(u, typesById[u.typeId]?.accent() ?: MaterialTheme.colorScheme.primary)
+                }
             }
 
             item { SectionTitle("Transactions") }
-            item { FilterRow(selectedType) { selectedType = it } }
+            item {
+                FilterRow(
+                    types = state.types,
+                    selected = selectedType,
+                    onSelect = { selectedType = it }
+                )
+            }
 
             if (visible.isEmpty()) {
                 item { EmptyState(all = selectedType == null) }
@@ -86,6 +102,7 @@ fun FinanceScreen(vm: FinanceViewModel) {
                 items(visible, key = { it.id }) { t ->
                     TransactionRow(
                         t = t,
+                        type = typesById[t.type] ?: fallbackType(t.type),
                         onEdit = { editing = t },
                         onDelete = { pendingDelete = t }
                     )
@@ -94,23 +111,23 @@ fun FinanceScreen(vm: FinanceViewModel) {
         }
     }
 
-    // Add or edit: the same dialog, pre-filled when editing
     if (showAdd || editing != null) {
         AddTransactionDialog(
             initial = editing,
+            types = state.types,
+            categories = state.categories,
             onDismiss = {
                 showAdd = false
                 editing = null
             },
             onSave = { entry ->
-                if (editing != null) vm.update(entry) else vm.add(entry)
+                if (editing != null) vm.updateTransaction(entry) else vm.addTransaction(entry)
                 showAdd = false
                 editing = null
             }
         )
     }
 
-    // Delete confirmation
     pendingDelete?.let { t ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -121,7 +138,7 @@ fun FinanceScreen(vm: FinanceViewModel) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.delete(t)
+                    vm.deleteTransaction(t)
                     pendingDelete = null
                 }) {
                     Text(
@@ -137,3 +154,6 @@ fun FinanceScreen(vm: FinanceViewModel) {
         )
     }
 }
+
+// Used only if an entry refers to a type that no longer exists
+private fun fallbackType(id: String) = TransactionType(id, id, Direction.OUT, 0xFF757575L)

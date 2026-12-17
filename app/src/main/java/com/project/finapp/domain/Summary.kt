@@ -1,33 +1,30 @@
 package com.project.finapp.domain
 
-import com.project.finapp.data.model.Frequency
+import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Transaction
-import com.project.finapp.data.model.TxType
+import com.project.finapp.data.model.TransactionType
 import java.time.LocalDate
 
-data class Summary(val income: Double, val expenses: Double, val saved: Double, val invested: Double) {
-    val available get() = income - expenses - saved - invested
-}
+data class Summary(
+    val totalsByType: Map<String, Double>,
+    val available: Double
+)
 
-// Counts everything that has already happened, up to and including today.
-// One-time entries count once on their date.
-// Recurring entries count every occurrence from their start date through today.
-fun summarize(txs: List<Transaction>): Summary {
+// Counts everything that has happened up to and including today.
+// Money in adds to the balance; money out subtracts from it.
+fun summarize(txs: List<Transaction>, types: List<TransactionType>): Summary {
     val today = LocalDate.now()
-    val happened = txs.flatMap { t ->
-        val start = t.date.toLocalDate()
-        if (t.frequency == Frequency.NONE) {
-            if (start.isAfter(today)) emptyList() else listOf(t.type to t.amount)
-        } else {
-            val occurrences = mutableListOf<Pair<TxType, Double>>()
-            var d = start
-            while (!d.isAfter(today)) {
-                occurrences += t.type to t.amount
-                d = d.step(t.frequency)
-            }
-            occurrences
-        }
+    val directions = types.associate { it.id to it.direction }
+    val totals = mutableMapOf<String, Double>()
+    var available = 0.0
+
+    for (t in txs) {
+        val direction = directions[t.type] ?: continue
+        val count = occurrencesThrough(t, today)
+        if (count == 0) continue
+        val amount = t.amount * count
+        totals[t.type] = (totals[t.type] ?: 0.0) + amount
+        available += if (direction == Direction.IN) amount else -amount
     }
-    fun sum(type: TxType) = happened.filter { it.first == type }.sumOf { it.second }
-    return Summary(sum(TxType.INCOME), sum(TxType.EXPENSE), sum(TxType.SAVING), sum(TxType.INVESTMENT))
+    return Summary(totals, available)
 }

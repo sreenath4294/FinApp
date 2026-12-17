@@ -1,42 +1,24 @@
 package com.project.finapp.ui.dialogs
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.project.finapp.config.CURRENCY
+import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.Frequency
 import com.project.finapp.data.model.Transaction
-import com.project.finapp.data.model.TxType
+import com.project.finapp.data.model.TransactionType
 import com.project.finapp.domain.toLocalDate
 import com.project.finapp.domain.toStartOfDayMillis
+import com.project.finapp.ui.common.LocalCurrency
 import com.project.finapp.ui.common.freqLabel
-import com.project.finapp.ui.common.typeLabel
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -51,18 +33,30 @@ private fun Double.plainText(): String =
 @Composable
 fun AddTransactionDialog(
     initial: Transaction? = null,
+    types: List<TransactionType>,
+    categories: List<Category>,
     onDismiss: () -> Unit,
     onSave: (Transaction) -> Unit
 ) {
     val editing = initial != null
-    var type by remember { mutableStateOf(initial?.type ?: TxType.EXPENSE) }
+    val defaultType = if (types.any { it.id == TransactionType.EXPENSE }) {
+        TransactionType.EXPENSE
+    } else {
+        types.first().id
+    }
+
+    var type by remember { mutableStateOf(initial?.type ?: defaultType) }
     var freq by remember { mutableStateOf(initial?.frequency ?: Frequency.NONE) }
     var amount by remember { mutableStateOf(initial?.amount?.plainText() ?: "") }
     var category by remember { mutableStateOf(initial?.category ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var date by remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
+
     val parsed = amount.toDoubleOrNull()
     val valid = parsed != null && parsed > 0
+    val suggestions = remember(type, categories) {
+        categories.filter { it.typeId == type }.map { it.name }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -75,31 +69,50 @@ fun AddTransactionDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
+                Text(
+                    "Type",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TxType.entries.forEach { t ->
+                    types.forEach { t ->
                         FilterChip(
-                            selected = type == t,
-                            onClick = { type = t },
-                            label = { Text(typeLabel(t)) }
+                            selected = type == t.id,
+                            onClick = { type = t.id },
+                            label = { Text(t.name) }
                         )
                     }
                 }
+
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
                     label = { Text("Amount") },
-                    prefix = { Text(CURRENCY) },
+                    prefix = { Text(LocalCurrency.current) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = { Text("Category (e.g. Rent, Salary, SIP)") },
+                    label = { Text("Category") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (suggestions.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        suggestions.forEach { s ->
+                            FilterChip(
+                                selected = category == s,
+                                onClick = { category = s },
+                                label = { Text(s) }
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -107,6 +120,7 @@ fun AddTransactionDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
                 Text(
                     "Date",
                     style = MaterialTheme.typography.labelLarge,
@@ -119,6 +133,7 @@ fun AddTransactionDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
                 Text(
                     "Repeats",
                     style = MaterialTheme.typography.labelLarge,
@@ -145,7 +160,9 @@ fun AddTransactionDialog(
                             id = initial?.id ?: 0L,
                             type = type,
                             amount = amt,
-                            category = category.ifBlank { typeLabel(type) },
+                            category = category.ifBlank {
+                                types.firstOrNull { it.id == type }?.name ?: type
+                            },
                             note = note,
                             date = date,
                             frequency = freq,

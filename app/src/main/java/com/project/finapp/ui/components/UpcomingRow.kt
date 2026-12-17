@@ -10,19 +10,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.project.finapp.data.model.TxType
+import com.project.finapp.data.model.Direction
 import com.project.finapp.domain.UpcomingItem
 import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.money
-import com.project.finapp.ui.common.typeColor
 
 @Composable
-fun UpcomingRow(u: UpcomingItem) {
-    val color = typeColor(u.type)
-    val sign = if (u.type == TxType.INCOME) "+" else "-"
+fun UpcomingRow(u: UpcomingItem, color: Color) {
+    val sign = if (u.direction == Direction.IN) "+" else "-"
 
     Card(
         modifier = Modifier.fillMaxWidth(),
