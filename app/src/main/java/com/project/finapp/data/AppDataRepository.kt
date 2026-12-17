@@ -1,5 +1,6 @@
 package com.project.finapp.data
 
+import com.project.finapp.config.DEFAULT_CATEGORIES
 import com.project.finapp.config.DEFAULT_CURRENCY
 import com.project.finapp.config.DEFAULT_FORECAST_DAYS
 import com.project.finapp.data.local.KeyValue
@@ -14,26 +15,33 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class AppState(
+    val loaded: Boolean = false,
+    val onboarded: Boolean = false,
     val profile: Profile = Profile(),
     val currency: String = DEFAULT_CURRENCY,
     val forecastDays: Int = DEFAULT_FORECAST_DAYS,
     val types: List<TransactionType> = TransactionType.DEFAULTS,
-    val categories: List<Category> = emptyList()
+    val categories: List<Category> = DEFAULT_CATEGORIES,
+    val appLockEnabled: Boolean = false
 )
 
 class AppDataRepository(private val dao: KeyValueDao) {
 
     fun observeState(): Flow<AppState> = dao.observeAll().map { rows ->
         val map = rows.associate { it.key to it.value }
+        val profile = Profile(
+            name = map[KEY_NAME].orEmpty(),
+            gender = map[KEY_GENDER].orEmpty()
+        )
         AppState(
-            profile = Profile(
-                name = map[KEY_NAME].orEmpty(),
-                gender = map[KEY_GENDER].orEmpty()
-            ),
+            loaded = true,
+            onboarded = map[KEY_ONBOARDED]?.toBooleanStrictOrNull() ?: profile.name.isNotBlank(),
+            profile = profile,
             currency = map[KEY_CURRENCY] ?: DEFAULT_CURRENCY,
             forecastDays = map[KEY_FORECAST_DAYS]?.toIntOrNull() ?: DEFAULT_FORECAST_DAYS,
             types = map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS,
-            categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: emptyList()
+            categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
+            appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false
         )
     }
 
@@ -51,6 +59,10 @@ class AppDataRepository(private val dao: KeyValueDao) {
     suspend fun saveCategories(categories: List<Category>) =
         put(KEY_CATEGORIES, encodeCategories(categories))
 
+    suspend fun markOnboarded() = put(KEY_ONBOARDED, "true")
+
+    suspend fun saveAppLock(enabled: Boolean) = put(KEY_APP_LOCK, enabled.toString())
+
     private suspend fun put(key: String, value: String) = dao.put(KeyValue(key, value))
 
     private fun encodeTypes(types: List<TransactionType>): String {
@@ -62,6 +74,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
                     .put("name", t.name)
                     .put("direction", t.direction.name)
                     .put("color", t.colorArgb)
+                    .put("networth", t.countsInNetWorth)
             )
         }
         return arr.toString()
@@ -71,11 +84,15 @@ class AppDataRepository(private val dao: KeyValueDao) {
         val arr = JSONArray(json)
         return List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
+            val id = o.getString("id")
+            // Default types take their flag from the code, so older saved data still works
+            val default = TransactionType.DEFAULTS.firstOrNull { it.id == id }
             TransactionType(
-                id = o.getString("id"),
+                id = id,
                 name = o.getString("name"),
                 direction = Direction.valueOf(o.getString("direction")),
-                colorArgb = o.getLong("color")
+                colorArgb = o.getLong("color"),
+                countsInNetWorth = default?.countsInNetWorth ?: o.optBoolean("networth", false)
             )
         }
     }
@@ -103,5 +120,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_FORECAST_DAYS = "forecast_days"
         const val KEY_TYPES = "transaction_types"
         const val KEY_CATEGORIES = "categories"
+        const val KEY_ONBOARDED = "onboarded"
+        const val KEY_APP_LOCK = "app_lock_enabled"
     }
 }

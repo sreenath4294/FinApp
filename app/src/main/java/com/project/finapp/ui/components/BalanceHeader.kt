@@ -1,6 +1,7 @@
 package com.project.finapp.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,20 +35,29 @@ import com.project.finapp.ui.theme.HEADER_GRADIENT
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BalanceHeader(s: Summary, types: List<TransactionType>) {
+fun BalanceHeader(s: Summary, types: List<TransactionType>, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(HEADER_GRADIENT))
+            .clickable(onClick = onClick)
             .padding(24.dp)
     ) {
         Column {
-            Text(
-                "Available balance",
-                color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.labelLarge
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Available balance",
+                    color = Color.White.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "View ›",
+                    color = Color.White.copy(alpha = 0.9f),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 money(s.available),

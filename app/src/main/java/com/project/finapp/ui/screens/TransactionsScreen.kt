@@ -1,49 +1,34 @@
 package com.project.finapp.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
-import com.project.finapp.domain.forecast
-import com.project.finapp.domain.summarize
+import com.project.finapp.domain.toLocalDate
+import com.project.finapp.ui.common.DetailHeader
 import com.project.finapp.ui.common.EmptyState
-import com.project.finapp.ui.common.SectionTitle
-import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.money
-import com.project.finapp.ui.components.BalanceHeader
 import com.project.finapp.ui.components.FilterRow
-import com.project.finapp.ui.components.ForecastCard
 import com.project.finapp.ui.components.TransactionRow
-import com.project.finapp.ui.components.UpcomingRow
 import com.project.finapp.ui.dialogs.AddTransactionDialog
 import com.project.finapp.viewmodel.FinanceViewModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 
 @Composable
-fun FinanceScreen(vm: FinanceViewModel) {
+fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     val txs by vm.txs.collectAsState()
     val state by vm.appState.collectAsState()
 
@@ -53,16 +38,18 @@ fun FinanceScreen(vm: FinanceViewModel) {
     var selectedType by remember { mutableStateOf<String?>(null) }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
-    val summary = remember(txs, state.types) { summarize(txs, state.types) }
-    val fc = remember(txs, state.types, state.forecastDays, summary.available) {
-        forecast(txs, state.types, state.forecastDays, summary.available)
-    }
-    val visible = remember(txs, selectedType) {
-        if (selectedType == null) txs else txs.filter { it.type == selectedType }
+
+    // Newest date first, grouped by day
+    val groups = remember(txs, selectedType) {
+        val filtered = if (selectedType == null) txs else txs.filter { it.type == selectedType }
+        filtered
+            .sortedByDescending { it.date }
+            .groupBy { it.date.toLocalDate() }
+            .toSortedMap(compareByDescending<LocalDate> { it })
+            .toList()
     }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -72,40 +59,40 @@ fun FinanceScreen(vm: FinanceViewModel) {
             )
         }
     ) { pad ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { BalanceHeader(summary, state.types) }
-            item { ForecastCard(fc, summary.available) }
+            DetailHeader("Transactions", onBack)
 
-            if (fc.upcoming.isNotEmpty()) {
-                item { SectionTitle("Coming up") }
-                items(fc.upcoming.take(5)) { u ->
-                    UpcomingRow(u, typesById[u.typeId]?.accent() ?: MaterialTheme.colorScheme.primary)
-                }
-            }
+            FilterRow(
+                types = state.types,
+                selected = selectedType,
+                onSelect = { selectedType = it }
+            )
 
-            item { SectionTitle("Transactions") }
-            item {
-                FilterRow(
-                    types = state.types,
-                    selected = selectedType,
-                    onSelect = { selectedType = it }
-                )
-            }
-
-            if (visible.isEmpty()) {
-                item { EmptyState(all = selectedType == null) }
+            if (groups.isEmpty()) {
+                EmptyState(all = selectedType == null)
             } else {
-                items(visible, key = { it.id }) { t ->
-                    TransactionRow(
-                        t = t,
-                        type = typesById[t.type] ?: fallbackType(t.type),
-                        onEdit = { editing = t },
-                        onDelete = { pendingDelete = t }
-                    )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 96.dp)
+                ) {
+                    groups.forEach { (day, list) ->
+                        item(key = "day_$day") { DateHeader(day) }
+                        items(list, key = { it.id }) { t ->
+                            TransactionRow(
+                                t = t,
+                                type = typesById[t.type] ?: fallbackType(t.type),
+                                onEdit = { editing = t },
+                                onDelete = { pendingDelete = t }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -155,5 +142,22 @@ fun FinanceScreen(vm: FinanceViewModel) {
     }
 }
 
-// Used only if an entry refers to a type that no longer exists
+@Composable
+private fun DateHeader(day: LocalDate) {
+    val today = LocalDate.now()
+    val label = when {
+        day == today -> "Today"
+        day == today.minusDays(1) -> "Yesterday"
+        day.isAfter(today) -> "Upcoming · " + day.format(DATE_FMT)
+        else -> day.format(DATE_FMT)
+    }
+    Text(
+        label,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
 private fun fallbackType(id: String) = TransactionType(id, id, Direction.OUT, 0xFF757575L)
