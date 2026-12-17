@@ -2,7 +2,7 @@ package com.project.finapp.data
 
 import com.project.finapp.config.DEFAULT_CATEGORIES
 import com.project.finapp.config.DEFAULT_CURRENCY
-import com.project.finapp.config.DEFAULT_FORECAST_DAYS
+import com.project.finapp.config.DEFAULT_FORECAST_PERIOD
 import com.project.finapp.data.local.KeyValue
 import com.project.finapp.data.local.KeyValueDao
 import com.project.finapp.data.model.Category
@@ -19,7 +19,8 @@ data class AppState(
     val onboarded: Boolean = false,
     val profile: Profile = Profile(),
     val currency: String = DEFAULT_CURRENCY,
-    val forecastDays: Int = DEFAULT_FORECAST_DAYS,
+    // "7", "30", "60", "90", "WEEK" or "MONTH"
+    val forecastPeriodKey: String = DEFAULT_FORECAST_PERIOD,
     val types: List<TransactionType> = TransactionType.DEFAULTS,
     val categories: List<Category> = DEFAULT_CATEGORIES,
     val appLockEnabled: Boolean = false
@@ -38,7 +39,10 @@ class AppDataRepository(private val dao: KeyValueDao) {
             onboarded = map[KEY_ONBOARDED]?.toBooleanStrictOrNull() ?: profile.name.isNotBlank(),
             profile = profile,
             currency = map[KEY_CURRENCY] ?: DEFAULT_CURRENCY,
-            forecastDays = map[KEY_FORECAST_DAYS]?.toIntOrNull() ?: DEFAULT_FORECAST_DAYS,
+            // Older installs stored a number of days, which matches the 7/30/60/90 keys
+            forecastPeriodKey = map[KEY_FORECAST_PERIOD]
+                ?: map[KEY_FORECAST_DAYS]
+                ?: DEFAULT_FORECAST_PERIOD,
             types = map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS,
             categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
             appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false
@@ -52,7 +56,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
 
     suspend fun saveCurrency(symbol: String) = put(KEY_CURRENCY, symbol)
 
-    suspend fun saveForecastDays(days: Int) = put(KEY_FORECAST_DAYS, days.toString())
+    suspend fun saveForecastPeriod(key: String) = put(KEY_FORECAST_PERIOD, key)
 
     suspend fun saveTypes(types: List<TransactionType>) = put(KEY_TYPES, encodeTypes(types))
 
@@ -118,6 +122,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_GENDER = "profile_gender"
         const val KEY_CURRENCY = "currency"
         const val KEY_FORECAST_DAYS = "forecast_days"
+        const val KEY_FORECAST_PERIOD = "forecast_period"
         const val KEY_TYPES = "transaction_types"
         const val KEY_CATEGORIES = "categories"
         const val KEY_ONBOARDED = "onboarded"

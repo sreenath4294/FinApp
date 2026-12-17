@@ -104,7 +104,7 @@ fun AppRoot(vm: FinanceViewModel) {
                         state = state,
                         onOpen = { route = it },
                         onCurrency = { vm.setCurrency(it) },
-                        onForecastDays = { vm.setForecastDays(it) },
+                        onForecastPeriod = { vm.setForecastPeriod(it) },
                         onToggleAppLock = { vm.setAppLock(it) }
                     )
 

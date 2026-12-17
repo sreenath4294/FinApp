@@ -12,18 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Direction
-import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
-import com.project.finapp.domain.toLocalDate
+import com.project.finapp.domain.Occurrence
+import com.project.finapp.domain.occurrencesBetween
 import com.project.finapp.ui.common.DetailHeader
 import com.project.finapp.ui.common.EmptyState
-import com.project.finapp.ui.common.money
 import com.project.finapp.ui.components.FilterRow
 import com.project.finapp.ui.components.TransactionRow
 import com.project.finapp.ui.dialogs.AddTransactionDialog
+import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.project.finapp.domain.ForecastPeriod
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 
@@ -33,22 +34,23 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     val state by vm.appState.collectAsState()
 
     var showAdd by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Transaction?>(null) }
-    var pendingDelete by remember { mutableStateOf<Transaction?>(null) }
+    var editingId by remember { mutableStateOf<Long?>(null) }
+    var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
     var selectedType by remember { mutableStateOf<String?>(null) }
+    val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
 
-    // Newest date first, grouped by day
-    val groups = remember(txs, selectedType) {
-        val filtered = if (selectedType == null) txs else txs.filter { it.type == selectedType }
-        filtered
-            .sortedByDescending { it.date }
-            .groupBy { it.date.toLocalDate() }
+    // Every occurrence from the start through the end of the forecast window, newest first
+    val groups = remember(txs, selectedType, state.forecastPeriodKey) {
+        val end = ForecastPeriod.fromKey(state.forecastPeriodKey).range(LocalDate.now()).end
+        occurrencesBetween(txs, LocalDate.MIN, end)
+            .filter { selectedType == null || it.source.type == selectedType }
+            .sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.source.id })
+            .groupBy { it.date }
             .toSortedMap(compareByDescending<LocalDate> { it })
             .toList()
     }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
@@ -83,13 +85,13 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
                     contentPadding = PaddingValues(bottom = 96.dp)
                 ) {
                     groups.forEach { (day, list) ->
-                        item(key = "day_$day") { DateHeader(day) }
-                        items(list, key = { it.id }) { t ->
+                        item(key = "day_${day.toEpochDay()}") { DateHeader(day) }
+                        items(list, key = { "${it.source.id}_${it.date.toEpochDay()}" }) { occ ->
                             TransactionRow(
-                                t = t,
-                                type = typesById[t.type] ?: fallbackType(t.type),
-                                onEdit = { editing = t },
-                                onDelete = { pendingDelete = t }
+                                occ = occ,
+                                type = typesById[occ.source.type] ?: fallbackType(occ.source.type),
+                                onEdit = { editingId = occ.source.id },
+                                onDelete = { pendingDelete = occ }
                             )
                         }
                     }
@@ -98,46 +100,43 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
         }
     }
 
-    if (showAdd || editing != null) {
+    if (showAdd) {
         AddTransactionDialog(
-            initial = editing,
             types = state.types,
             categories = state.categories,
-            onDismiss = {
-                showAdd = false
-                editing = null
-            },
+            onDismiss = { showAdd = false },
             onSave = { entry ->
-                if (editing != null) vm.updateTransaction(entry) else vm.addTransaction(entry)
+                vm.addTransaction(entry)
                 showAdd = false
-                editing = null
             }
         )
     }
 
-    pendingDelete?.let { t ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            shape = RoundedCornerShape(28.dp),
-            title = { Text("Delete entry?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text("\"${t.category}\" (${money(t.amount)}) will be removed. This can't be undone.")
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.deleteTransaction(t)
-                    pendingDelete = null
-                }) {
-                    Text(
-                        "Delete",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+    editing?.let { t ->
+        AddTransactionDialog(
+            initial = t,
+            types = state.types,
+            categories = state.categories,
+            onDismiss = { editingId = null },
+            onSave = { entry ->
+                vm.updateTransaction(entry)
+                editingId = null
             }
+        )
+    }
+
+    pendingDelete?.let { occ ->
+        DeleteOccurrenceDialog(
+            occurrence = occ,
+            onDeleteThis = {
+                vm.deleteOccurrence(occ.source, occ.date)
+                pendingDelete = null
+            },
+            onDeleteAll = {
+                vm.deleteTransaction(occ.source)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null }
         )
     }
 }

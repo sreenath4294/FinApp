@@ -11,10 +11,13 @@ import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Profile
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
+import com.project.finapp.domain.ForecastPeriod
+import com.project.finapp.domain.withSkipped
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.UUID
 
 class FinanceViewModel(
@@ -35,6 +38,12 @@ class FinanceViewModel(
     fun updateTransaction(t: Transaction) = viewModelScope.launch { transactions.update(t) }
 
     fun deleteTransaction(t: Transaction) = viewModelScope.launch { transactions.delete(t) }
+
+    fun deleteOccurrence(t: Transaction, date: LocalDate) = viewModelScope.launch {
+        // Read the latest saved version so earlier deletions aren't overwritten
+        val current = txs.value.firstOrNull { it.id == t.id } ?: t
+        transactions.update(current.withSkipped(date))
+    }
 
     // ----- Onboarding, app lock and profile -----
 
@@ -57,7 +66,9 @@ class FinanceViewModel(
         appData.saveCurrency(symbol.trim().ifBlank { DEFAULT_CURRENCY })
     }
 
-    fun setForecastDays(days: Int) = viewModelScope.launch { appData.saveForecastDays(days) }
+    fun setForecastPeriod(p: ForecastPeriod) = viewModelScope.launch {
+        appData.saveForecastPeriod(p.key)
+    }
 
     // ----- Transaction types -----
 

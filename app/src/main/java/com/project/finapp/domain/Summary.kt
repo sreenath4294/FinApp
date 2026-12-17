@@ -10,7 +10,7 @@ data class Summary(
     val available: Double
 )
 
-// Counts everything that has happened up to and including today.
+// Counts every occurrence that has happened up to and including today.
 // Money in adds to the balance; money out subtracts from it.
 fun summarize(txs: List<Transaction>, types: List<TransactionType>): Summary {
     val today = LocalDate.now()
@@ -20,7 +20,7 @@ fun summarize(txs: List<Transaction>, types: List<TransactionType>): Summary {
 
     for (t in txs) {
         val direction = directions[t.type] ?: continue
-        val count = occurrencesThrough(t, today)
+        val count = occurrenceDates(t, t.date.toLocalDate(), today).size
         if (count == 0) continue
         val amount = t.amount * count
         totals[t.type] = (totals[t.type] ?: 0.0) + amount

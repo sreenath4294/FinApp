@@ -7,8 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,25 +15,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Direction
-import com.project.finapp.data.model.Frequency
-import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
+import com.project.finapp.domain.ForecastPeriod
+import com.project.finapp.domain.Occurrence
 import com.project.finapp.domain.forecast
 import com.project.finapp.domain.netWorth
+import com.project.finapp.domain.occurrenceFor
+import com.project.finapp.domain.occurrencesBetween
 import com.project.finapp.domain.summarize
-import com.project.finapp.domain.toLocalDate
 import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.money
 import com.project.finapp.ui.components.BalanceHeader
 import com.project.finapp.ui.components.ForecastCard
 import com.project.finapp.ui.components.NetWorthCard
-import com.project.finapp.ui.components.UpcomingRow
-import com.project.finapp.ui.dialogs.AddTransactionDialog
-import com.project.finapp.viewmodel.FinanceViewModel
-import java.time.LocalDate
 import com.project.finapp.ui.components.RowActionsMenu
 import com.project.finapp.ui.components.SwipeToDeleteRow
+import com.project.finapp.ui.components.UpcomingRow
+import com.project.finapp.ui.dialogs.AddTransactionDialog
+import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
+import com.project.finapp.viewmodel.FinanceViewModel
+import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
@@ -50,20 +50,20 @@ fun HomeScreen(
 
     var showAdd by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Long?>(null) }
-    var pendingDelete by remember { mutableStateOf<Transaction?>(null) }
+    var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
     val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
     val summary = remember(txs, state.types) { summarize(txs, state.types) }
     val nw = remember(summary, state.types) { netWorth(summary, state.types) }
-    val fc = remember(txs, state.types, state.forecastDays, summary.available) {
-        forecast(txs, state.types, state.forecastDays, summary.available)
+    val period = ForecastPeriod.fromKey(state.forecastPeriodKey)
+    val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available) {
+        forecast(txs, state.types, period, summary.available)
     }
-    // Only entries that have already happened; scheduled ones live in Coming up
+    // Latest five occurrences that have already happened
     val recent = remember(txs) {
-        val today = LocalDate.now()
-        txs.filter { !it.date.toLocalDate().isAfter(today) }
-            .sortedByDescending { it.date }
+        occurrencesBetween(txs, LocalDate.MIN, LocalDate.now())
+            .sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.source.id })
             .take(5)
     }
     val firstName = state.profile.name.trim().substringBefore(' ')
@@ -97,14 +97,14 @@ fun HomeScreen(
 
             item { SectionHeader("Coming up", onClick = onOpenForecast) }
             if (fc.upcoming.isEmpty()) {
-                item { HintText("Nothing scheduled in the next ${state.forecastDays} days.") }
+                item { HintText("Nothing scheduled for ${fc.title}.") }
             } else {
                 items(fc.upcoming.take(3)) { u ->
                     UpcomingRow(
                         u = u,
                         color = typesById[u.typeId]?.accent() ?: MaterialTheme.colorScheme.primary,
                         onEdit = { editingId = u.sourceId },
-                        onDelete = { pendingDelete = txs.firstOrNull { it.id == u.sourceId } }
+                        onDelete = { txs.occurrenceFor(u.sourceId, u.date)?.let { pendingDelete = it } }
                     )
                 }
             }
@@ -113,12 +113,12 @@ fun HomeScreen(
             if (recent.isEmpty()) {
                 item { HintText("No past entries yet. Tap Add entry to log your first one.") }
             } else {
-                items(recent, key = { it.id }) { t ->
+                items(recent, key = { "${it.source.id}_${it.date.toEpochDay()}" }) { occ ->
                     RecentRow(
-                        t = t,
-                        type = typesById[t.type] ?: fallbackType(t.type),
-                        onEdit = { editingId = t.id },
-                        onDelete = { pendingDelete = t }
+                        occ = occ,
+                        type = typesById[occ.source.type] ?: fallbackType(occ.source.type),
+                        onEdit = { editingId = occ.source.id },
+                        onDelete = { pendingDelete = occ }
                     )
                 }
             }
@@ -150,36 +150,18 @@ fun HomeScreen(
         )
     }
 
-    pendingDelete?.let { t ->
-        val recurring = t.frequency != Frequency.NONE
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            shape = RoundedCornerShape(28.dp),
-            title = { Text("Delete entry?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    if (recurring) {
-                        "\"${t.category}\" (${money(t.amount)}) repeats. Deleting it removes every occurrence, past and future. This can't be undone."
-                    } else {
-                        "\"${t.category}\" (${money(t.amount)}) will be removed. This can't be undone."
-                    }
-                )
+    pendingDelete?.let { occ ->
+        DeleteOccurrenceDialog(
+            occurrence = occ,
+            onDeleteThis = {
+                vm.deleteOccurrence(occ.source, occ.date)
+                pendingDelete = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.deleteTransaction(t)
-                    pendingDelete = null
-                }) {
-                    Text(
-                        "Delete",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+            onDeleteAll = {
+                vm.deleteTransaction(occ.source)
+                pendingDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
-            }
+            onDismiss = { pendingDelete = null }
         )
     }
 }
@@ -218,14 +200,15 @@ private fun HintText(text: String) {
 
 @Composable
 private fun RecentRow(
-    t: Transaction,
+    occ: Occurrence,
     type: TransactionType,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val t = occ.source
     val color = type.accent()
     val sign = if (type.direction == Direction.IN) "+" else "-"
-    val date = t.date.toLocalDate().format(DAY_MONTH)
+    val date = occ.date.format(DAY_MONTH)
 
     SwipeToDeleteRow(onDelete = onDelete) {
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {

@@ -11,3 +11,10 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         )
     }
 }
+
+// Version 2 -> 3: adds the list of deleted single occurrences. Existing rows get an empty list.
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `transactions` ADD COLUMN `skipped_dates` TEXT NOT NULL DEFAULT ''")
+    }
+}
