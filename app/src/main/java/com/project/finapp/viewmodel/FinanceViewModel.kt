@@ -36,9 +36,22 @@ class FinanceViewModel(
 
     fun deleteTransaction(t: Transaction) = viewModelScope.launch { transactions.delete(t) }
 
-    // ----- Profile and settings -----
+    // ----- Onboarding, app lock and profile -----
+
+    fun completeOnboarding(profile: Profile, categories: List<Category>, appLock: Boolean) =
+        viewModelScope.launch {
+            appData.saveProfile(profile)
+            appData.saveCategories(categories)
+            appData.saveAppLock(appLock)
+            appData.markOnboarded()
+        }
+
+    // Call only after the phone's unlock prompt has succeeded
+    fun setAppLock(enabled: Boolean) = viewModelScope.launch { appData.saveAppLock(enabled) }
 
     fun saveProfile(p: Profile) = viewModelScope.launch { appData.saveProfile(p) }
+
+    // ----- Settings -----
 
     fun setCurrency(symbol: String) = viewModelScope.launch {
         appData.saveCurrency(symbol.trim().ifBlank { DEFAULT_CURRENCY })
@@ -48,11 +61,19 @@ class FinanceViewModel(
 
     // ----- Transaction types -----
 
-    fun addType(name: String, direction: Direction) = viewModelScope.launch {
+    fun addType(name: String, direction: Direction, countsInNetWorth: Boolean) = viewModelScope.launch {
         val current = appState.value.types
         val color = TransactionType.PALETTE[current.size % TransactionType.PALETTE.size]
         val id = "CUSTOM_" + UUID.randomUUID().toString().take(8).uppercase()
-        appData.saveTypes(current + TransactionType(id, name.trim(), direction, color))
+        appData.saveTypes(
+            current + TransactionType(
+                id = id,
+                name = name.trim(),
+                direction = direction,
+                colorArgb = color,
+                countsInNetWorth = countsInNetWorth && direction == Direction.OUT
+            )
+        )
     }
 
     fun deleteType(id: String) = viewModelScope.launch {
@@ -62,7 +83,6 @@ class FinanceViewModel(
 
         val current = appState.value
         appData.saveTypes(current.types.filterNot { it.id == id })
-        // Remove categories that belonged to the deleted type
         appData.saveCategories(current.categories.filterNot { it.typeId == id })
     }
 

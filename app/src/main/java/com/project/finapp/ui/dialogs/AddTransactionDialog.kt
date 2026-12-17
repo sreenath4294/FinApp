@@ -101,6 +101,7 @@ fun AddTransactionDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val typeName = types.firstOrNull { it.id == type }?.name ?: "this type"
                 if (suggestions.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         suggestions.forEach { s ->
@@ -111,6 +112,12 @@ fun AddTransactionDialog(
                             )
                         }
                     }
+                } else {
+                    Text(
+                        "No categories saved for $typeName yet. Add them in Settings → Categories.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 OutlinedTextField(
