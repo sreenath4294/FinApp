@@ -3,18 +3,19 @@ package com.project.finapp.data
 import com.project.finapp.config.DEFAULT_CATEGORIES
 import com.project.finapp.config.DEFAULT_CURRENCY
 import com.project.finapp.config.DEFAULT_FORECAST_PERIOD
+import com.project.finapp.config.HomeSection
 import com.project.finapp.data.local.KeyValue
 import com.project.finapp.data.local.KeyValueDao
 import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Loan
+import com.project.finapp.data.model.LoanAdvance
 import com.project.finapp.data.model.Profile
 import com.project.finapp.data.model.TransactionType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
-import com.project.finapp.data.model.LoanAdvance
 
 data class AppState(
     val loaded: Boolean = false,
@@ -26,7 +27,9 @@ data class AppState(
     val types: List<TransactionType> = TransactionType.DEFAULTS,
     val categories: List<Category> = DEFAULT_CATEGORIES,
     val appLockEnabled: Boolean = false,
-    val loans: List<Loan> = emptyList()
+    val loans: List<Loan> = emptyList(),
+    // Which optional Home sections are shown. All on by default.
+    val homeSections: Set<HomeSection> = HomeSection.entries.toSet()
 )
 
 class AppDataRepository(private val dao: KeyValueDao) {
@@ -42,14 +45,16 @@ class AppDataRepository(private val dao: KeyValueDao) {
             onboarded = map[KEY_ONBOARDED]?.toBooleanStrictOrNull() ?: profile.name.isNotBlank(),
             profile = profile,
             currency = map[KEY_CURRENCY] ?: DEFAULT_CURRENCY,
-            // Older installs stored a number of days, which matches the 7/30/60/90 keys
             forecastPeriodKey = map[KEY_FORECAST_PERIOD]
                 ?: map[KEY_FORECAST_DAYS]
                 ?: DEFAULT_FORECAST_PERIOD,
             types = map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS,
             categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
             appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false,
-            loans = map[KEY_LOANS]?.let { decodeLoans(it) } ?: emptyList()
+            loans = map[KEY_LOANS]?.let { decodeLoans(it) } ?: emptyList(),
+            homeSections = HomeSection.entries.filter { section ->
+                map[SECTION_PREFIX + section.key]?.toBooleanStrictOrNull() ?: true
+            }.toSet()
         )
     }
 
@@ -73,6 +78,9 @@ class AppDataRepository(private val dao: KeyValueDao) {
 
     suspend fun saveLoans(loans: List<Loan>) = put(KEY_LOANS, encodeLoans(loans))
 
+    suspend fun saveHomeSection(section: HomeSection, shown: Boolean) =
+        put(SECTION_PREFIX + section.key, shown.toString())
+
     private suspend fun put(key: String, value: String) = dao.put(KeyValue(key, value))
 
     private fun encodeTypes(types: List<TransactionType>): String {
@@ -95,7 +103,6 @@ class AppDataRepository(private val dao: KeyValueDao) {
         return List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
             val id = o.getString("id")
-            // Default types take their flag from the code, so older saved data still works
             val default = TransactionType.DEFAULTS.firstOrNull { it.id == id }
             TransactionType(
                 id = id,
@@ -160,7 +167,6 @@ class AppDataRepository(private val dao: KeyValueDao) {
         val arr = JSONArray(json)
         return List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
-            // Loans saved before the timeline fields existed only have a first EMI date
             val start = o.optString("start", "").ifBlank {
                 java.time.YearMonth.from(
                     java.time.LocalDate.ofEpochDay(o.getLong("firstEpochDay"))
@@ -180,9 +186,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
                 repaymentStartMonth = start,
                 emiDay = o.optInt("emiDay", 1),
                 paidCount = o.optInt("paid", 0),
-                missedMonths = missedArr?.let { a ->
-                    List(a.length()) { idx -> a.getString(idx) }
-                } ?: emptyList(),
+                missedMonths = missedArr?.let { a -> List(a.length()) { idx -> a.getString(idx) } }
+                    ?: emptyList(),
                 advances = advArr?.let { a ->
                     List(a.length()) { idx ->
                         val x = a.getJSONObject(idx)
@@ -191,9 +196,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
                 } ?: emptyList(),
                 countPastEmisInBalance = o.optBoolean("countPast", false),
                 seriesTxId = if (o.isNull("series")) null else o.getLong("series"),
-                paidTxIds = paidArr?.let { a ->
-                    List(a.length()) { idx -> a.getLong(idx) }
-                } ?: emptyList()
+                paidTxIds = paidArr?.let { a -> List(a.length()) { idx -> a.getLong(idx) } }
+                    ?: emptyList()
             )
         }
     }
@@ -209,5 +213,6 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_ONBOARDED = "onboarded"
         const val KEY_APP_LOCK = "app_lock_enabled"
         const val KEY_LOANS = "loans"
+        const val SECTION_PREFIX = "home_section_"
     }
 }

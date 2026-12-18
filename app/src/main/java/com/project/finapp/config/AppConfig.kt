@@ -10,3 +10,10 @@ val CURRENCY_OPTIONS = listOf(
     CurrencyOption("€", "Euro"),
     CurrencyOption("$", "US Dollar")
 )
+
+// Optional Home sections the user can switch on or off
+enum class HomeSection(val key: String, val label: String) {
+    NET_WORTH("net_worth", "Net worth"),
+    FORECAST("forecast", "Forecast"),
+    LOANS("loans", "Loans & EMIs")
+}

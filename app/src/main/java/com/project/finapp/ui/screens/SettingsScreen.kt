@@ -10,11 +10,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import com.project.finapp.config.HomeSection
 import com.project.finapp.data.AppState
 import com.project.finapp.domain.ForecastPeriod
 import com.project.finapp.security.phoneHasScreenLock
 import com.project.finapp.security.requestDeviceAuth
 import com.project.finapp.ui.dialogs.CurrencyDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -23,7 +26,8 @@ fun SettingsScreen(
     onOpen: (Route) -> Unit,
     onCurrency: (String) -> Unit,
     onForecastPeriod: (ForecastPeriod) -> Unit,
-    onToggleAppLock: (Boolean) -> Unit
+    onToggleAppLock: (Boolean) -> Unit,
+    onHomeSection: (HomeSection, Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as FragmentActivity
@@ -42,7 +46,10 @@ fun SettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
@@ -89,6 +96,37 @@ fun SettingsScreen(
                             selected = state.forecastPeriodKey == p.key,
                             onClick = { onForecastPeriod(p) },
                             label = { Text(p.label) }
+                        )
+                    }
+                }
+            }
+        }
+
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "Home sections",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Choose which cards appear on Home. Balance and Recent transactions always show.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HomeSection.entries.forEach { section ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            section.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = section in state.homeSections,
+                            onCheckedChange = { onHomeSection(section, it) }
                         )
                     }
                 }

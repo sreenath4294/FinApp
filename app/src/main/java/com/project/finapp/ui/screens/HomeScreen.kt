@@ -9,11 +9,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.project.finapp.config.HomeSection
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.TransactionType
 import com.project.finapp.domain.ForecastPeriod
@@ -29,17 +31,16 @@ import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.money
 import com.project.finapp.ui.components.BalanceHeader
 import com.project.finapp.ui.components.ForecastCard
+import com.project.finapp.ui.components.LoansCard
 import com.project.finapp.ui.components.NetWorthCard
 import com.project.finapp.ui.components.RowActionsMenu
+import com.project.finapp.ui.components.SortToggle
 import com.project.finapp.ui.components.SwipeToDeleteRow
 import com.project.finapp.ui.components.UpcomingRow
 import com.project.finapp.ui.dialogs.AddTransactionDialog
 import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.LocalDate
-import com.project.finapp.ui.components.LoansCard
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.project.finapp.ui.components.SortToggle
 
 @Composable
 fun HomeScreen(
@@ -68,16 +69,15 @@ fun HomeScreen(
     val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available) {
         forecast(txs, state.types, period, summary.available)
     }
-    // Five most recent occurrences that have already happened, in the chosen order
     val recent = remember(txs, recentDescending) {
         val latest = occurrencesBetween(txs, LocalDate.MIN, LocalDate.now())
             .sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.source.id })
             .take(5)
         if (recentDescending) latest else latest.reversed()
     }
-    // Next three scheduled occurrences, from tomorrow onward
     val scheduled = remember(txs, state.types) { scheduledUpcoming(txs, state.types) }
     val firstName = state.profile.name.trim().substringBefore(' ')
+    val shown = state.homeSections
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -102,10 +102,18 @@ fun HomeScreen(
                 )
             }
 
+            // Always shown
             item { BalanceHeader(summary, state.types, onClick = onOpenBalance) }
-            item { NetWorthCard(total = nw.total, onClick = onOpenNetWorth) }
-            item { ForecastCard(fc, summary.available, onClick = onOpenForecast) }
-            item { LoansCard(loans = state.loans, onClick = onOpenLoans) }
+
+            if (HomeSection.NET_WORTH in shown) {
+                item { NetWorthCard(total = nw.total, onClick = onOpenNetWorth) }
+            }
+            if (HomeSection.FORECAST in shown) {
+                item { ForecastCard(fc, summary.available, onClick = onOpenForecast) }
+            }
+            if (HomeSection.LOANS in shown) {
+                item { LoansCard(loans = state.loans, onClick = onOpenLoans) }
+            }
 
             item { SectionHeader("Coming up", onClick = onOpenForecast) }
             if (fc.upcoming.isEmpty()) {
@@ -121,6 +129,7 @@ fun HomeScreen(
                 }
             }
 
+            // Always shown
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
