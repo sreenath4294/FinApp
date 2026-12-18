@@ -14,7 +14,10 @@ data class UpcomingItem(
     val typeId: String,
     val direction: Direction,
     // The saved entry this occurrence comes from, so it can be edited or deleted
-    val sourceId: Long
+    // The saved entry this occurrence comes from, so it can be edited or deleted
+    val sourceId: Long,
+    // Repeat rule of the source entry, used for the row subtitle
+    val frequency: Frequency = Frequency.NONE
 )
 
 // One line in a forecast section, e.g. "Groceries  4,200"
@@ -63,7 +66,7 @@ fun forecast(
     val scheduled = txs.flatMap { t ->
         val direction = directions[t.type] ?: return@flatMap emptyList<UpcomingItem>()
         occurrenceDates(t, today.plusDays(1), range.end).map { d ->
-            UpcomingItem(t.category, t.amount, d, t.type, direction, t.id)
+        UpcomingItem(t.category, t.amount, d, t.type, direction, t.id, t.frequency)
         }
     }
     val inPeriod = scheduled.filter { !it.date.isBefore(range.start) }.sortedBy { it.date }
