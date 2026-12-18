@@ -38,6 +38,8 @@ import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.LocalDate
 import com.project.finapp.ui.components.LoansCard
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.project.finapp.ui.components.SortToggle
 
 @Composable
 fun HomeScreen(
@@ -55,6 +57,8 @@ fun HomeScreen(
     var showAdd by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
+    // true = newest first (default), false = oldest first. Applies to Recent transactions.
+    var recentDescending by rememberSaveable { mutableStateOf(true) }
     val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
@@ -64,11 +68,12 @@ fun HomeScreen(
     val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available) {
         forecast(txs, state.types, period, summary.available)
     }
-    // Latest five occurrences that have already happened
-    val recent = remember(txs) {
-        occurrencesBetween(txs, LocalDate.MIN, LocalDate.now())
+    // Five most recent occurrences that have already happened, in the chosen order
+    val recent = remember(txs, recentDescending) {
+        val latest = occurrencesBetween(txs, LocalDate.MIN, LocalDate.now())
             .sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.source.id })
             .take(5)
+        if (recentDescending) latest else latest.reversed()
     }
     // Next three scheduled occurrences, from tomorrow onward
     val scheduled = remember(txs, state.types) { scheduledUpcoming(txs, state.types) }
@@ -116,7 +121,17 @@ fun HomeScreen(
                 }
             }
 
-            item { SectionHeader("Recent transactions", onClick = onOpenTransactions) }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        SectionHeader("Recent transactions", onClick = onOpenTransactions)
+                    }
+                    SortToggle(
+                        descending = recentDescending,
+                        onToggle = { recentDescending = !recentDescending }
+                    )
+                }
+            }
             if (recent.isEmpty()) {
                 item { HintText("No past entries yet. Tap Add entry to log your first one.") }
             } else {

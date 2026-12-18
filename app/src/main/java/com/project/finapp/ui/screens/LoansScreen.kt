@@ -27,6 +27,8 @@ import com.project.finapp.ui.dialogs.LoanDialog
 import com.project.finapp.ui.theme.RED
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.YearMonth
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.project.finapp.ui.components.SortToggle
 
 @Composable
 fun LoansScreen(vm: FinanceViewModel, onBack: () -> Unit) {
@@ -37,8 +39,12 @@ fun LoansScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     var pendingPay by remember { mutableStateOf<Loan?>(null) }
     var pendingDelete by remember { mutableStateOf<Loan?>(null) }
 
-    val active = remember(state.loans) {
-        state.loans.filter { !it.isClosed() }.sortedBy { it.nextDueMonth() }
+    // false = next EMI soonest first (default), true = latest first
+    var descending by rememberSaveable { mutableStateOf(false) }
+    val active = remember(state.loans, descending) {
+        state.loans.filter { !it.isClosed() }
+            .sortedBy { it.nextDueMonth() }
+            .let { if (descending) it.reversed() else it }
     }
     val closed = remember(state.loans) { state.loans.filter { it.isClosed() } }
 
@@ -57,7 +63,15 @@ fun LoansScreen(vm: FinanceViewModel, onBack: () -> Unit) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { DetailHeader("Loans & EMIs", onBack) }
+            item {
+                DetailHeader(
+                    "Loans & EMIs",
+                    onBack,
+                    trailing = {
+                        SortToggle(descending = descending, onToggle = { descending = !descending })
+                    }
+                )
+            }
 
             item {
                 LoanSummary(

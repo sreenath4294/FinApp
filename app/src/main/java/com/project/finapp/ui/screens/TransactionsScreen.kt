@@ -33,6 +33,8 @@ import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.project.finapp.ui.components.SortToggle
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 private val MONTH_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
@@ -50,6 +52,8 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
     var selectedType by remember { mutableStateOf<String?>(null) }
     var month by remember { mutableStateOf(YearMonth.now()) }
+    // true = newest first (default), false = oldest first
+    var descending by rememberSaveable { mutableStateOf(true) }
     val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
@@ -76,14 +80,19 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
         .sumOf { it.source.amount }
     val net = income - expenses
 
-    // List for the selected month, filtered by type, grouped by date (newest first)
-    val groups = remember(monthOcc, selectedType) {
-        monthOcc
+    // List for the selected month, filtered by type, grouped by date in the chosen order
+    val groups = remember(monthOcc, selectedType, descending) {
+        val ordered = monthOcc
             .filter { selectedType == null || it.source.type == selectedType }
-            .sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.source.id })
-            .groupBy { it.date }
-            .toSortedMap(compareByDescending<LocalDate> { it })
-            .toList()
+            .sortedWith(
+                if (descending) {
+                    compareByDescending<Occurrence> { it.date }.thenByDescending { it.source.id }
+                } else {
+                    compareBy<Occurrence> { it.date }.thenBy { it.source.id }
+                }
+            )
+        // groupBy keeps first-seen order, so the day groups follow the sort above
+        ordered.groupBy { it.date }.toList()
     }
 
     Scaffold(
@@ -103,7 +112,13 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            DetailHeader("Transactions", onBack)
+            DetailHeader(
+                "Transactions",
+                onBack,
+                trailing = {
+                    SortToggle(descending = descending, onToggle = { descending = !descending })
+                }
+            )
 
             MonthNavigator(
                 month = month,
