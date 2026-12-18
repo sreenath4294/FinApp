@@ -14,7 +14,6 @@ data class UpcomingItem(
     val typeId: String,
     val direction: Direction,
     // The saved entry this occurrence comes from, so it can be edited or deleted
-    // The saved entry this occurrence comes from, so it can be edited or deleted
     val sourceId: Long,
     // Repeat rule of the source entry, used for the row subtitle
     val frequency: Frequency = Frequency.NONE
@@ -48,8 +47,14 @@ data class Forecast(
     val anticipatedBasis: String
 )
 
-private const val LOOKBACK_DAYS = 90L
 private const val FALLBACK_COLOR = 0xFF757575L
+
+// Month uses the last 3 months of spending; every other period uses the last 90 days
+private fun lookbackStart(period: ForecastPeriod, today: LocalDate): LocalDate =
+    if (period == ForecastPeriod.MONTH) today.minusMonths(3) else today.minusDays(90)
+
+private fun lookbackLabel(period: ForecastPeriod): String =
+    if (period == ForecastPeriod.MONTH) "last 3 months" else "last 90 days"
 
 fun forecast(
     txs: List<Transaction>,
@@ -66,7 +71,7 @@ fun forecast(
     val scheduled = txs.flatMap { t ->
         val direction = directions[t.type] ?: return@flatMap emptyList<UpcomingItem>()
         occurrenceDates(t, today.plusDays(1), range.end).map { d ->
-        UpcomingItem(t.category, t.amount, d, t.type, direction, t.id, t.frequency)
+            UpcomingItem(t.category, t.amount, d, t.type, direction, t.id, t.frequency)
         }
     }
     val inPeriod = scheduled.filter { !it.date.isBefore(range.start) }.sortedBy { it.date }
@@ -85,18 +90,23 @@ fun forecast(
                 !it.date.toLocalDate().isAfter(today)
     }
     val expenseColor = typesById[TransactionType.EXPENSE]?.colorArgb ?: FALLBACK_COLOR
+    val lookStart = lookbackStart(period, today)
+    val lookLabel = lookbackLabel(period)
 
     // Period figures
     val periodIncome = inPeriod.filter { it.direction == Direction.IN }.sumOf { it.amount }
     val periodFixed = inPeriod.filter { it.direction == Direction.OUT }.sumOf { it.amount }
-    val periodSpend = anticipatedSpend(past, range, today, expenseColor)
+    val periodSpend = anticipatedSpend(past, range, today, lookStart, lookLabel, expenseColor)
     val periodSpendTotal = periodSpend.items.sumOf { it.amount }
 
     // Days before the period start
     val bridgeIncome = beforePeriod.filter { it.direction == Direction.IN }.sumOf { it.amount }
     val bridgeFixed = beforePeriod.filter { it.direction == Direction.OUT }.sumOf { it.amount }
     val bridgeSpend = bridgeRange
-        ?.let { anticipatedSpend(past, it, today, expenseColor).items.sumOf { c -> c.amount } }
+        ?.let {
+            anticipatedSpend(past, it, today, lookStart, lookLabel, expenseColor)
+                .items.sumOf { c -> c.amount }
+        }
         ?: 0.0
     val bridgeDays = bridgeRange?.let { ChronoUnit.DAYS.between(it.start, it.end) + 1 } ?: 0L
     val bridgeNet = bridgeIncome - bridgeFixed - bridgeSpend
@@ -139,12 +149,14 @@ private fun groupTotals(
 private data class Anticipated(val items: List<CategoryTotal>, val basis: String)
 
 // Estimates spending for one window of dates, per category.
-// Same rules as before: the last 90 days, averaged with the same window last year
-// only for categories that had entries in that window.
+// The daily pace comes from the look-back period (90 days, or 3 months for Month).
+// Last year's same window is averaged in only for categories that had entries there.
 private fun anticipatedSpend(
     past: List<Transaction>,
     window: DateRange,
     today: LocalDate,
+    lookStart: LocalDate,
+    lookLabel: String,
     color: Long
 ): Anticipated {
     if (past.isEmpty()) {
@@ -152,12 +164,12 @@ private fun anticipatedSpend(
     }
 
     val earliest = past.minOf { it.date.toLocalDate() }
-    val recentStart = today.minusDays(LOOKBACK_DAYS)
-    val recent = past.filter { !it.date.toLocalDate().isBefore(recentStart) }
+    val recent = past.filter { !it.date.toLocalDate().isBefore(lookStart) }
 
     // Divide by the days actually recorded, so a new user's estimate isn't diluted
-    val spanDays = minOf(LOOKBACK_DAYS, ChronoUnit.DAYS.between(earliest, today) + 1)
-        .coerceAtLeast(1L)
+    val lookbackDays = ChronoUnit.DAYS.between(lookStart, today) + 1
+    val recordedDays = ChronoUnit.DAYS.between(earliest, today) + 1
+    val spanDays = minOf(lookbackDays, recordedDays).coerceAtLeast(1L)
     val windowDays = (ChronoUnit.DAYS.between(window.start, window.end) + 1).coerceAtLeast(1L)
 
     val yearStart = window.start.minusYears(1)
@@ -194,9 +206,9 @@ private fun anticipatedSpend(
         .sortedByDescending { it.amount }
 
     val basis = if (hasLastYear) {
-        "Based on the last 90 days. Categories with spending last year in the same period are averaged with it."
+        "Based on the $lookLabel. Categories with spending last year in the same period are averaged with it."
     } else {
-        "Based on the last 90 days of spending"
+        "Based on the $lookLabel of spending"
     }
     return Anticipated(items, basis)
 }
