@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
+import com.project.finapp.config.HomeSection
 
 class FinanceViewModel(
     private val transactions: TransactionRepository,
@@ -82,6 +83,12 @@ class FinanceViewModel(
 
     fun setForecastPeriod(p: ForecastPeriod) = viewModelScope.launch {
         appData.saveForecastPeriod(p.key)
+    }
+
+    // ----- Home sections -----
+
+    fun setHomeSection(section: HomeSection, shown: Boolean) = viewModelScope.launch {
+        appData.saveHomeSection(section, shown)
     }
 
     // ----- Loans and EMIs -----
