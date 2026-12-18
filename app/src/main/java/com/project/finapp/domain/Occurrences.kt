@@ -13,11 +13,11 @@ fun Transaction.skippedSet(): Set<Long> =
 fun Transaction.withSkipped(date: LocalDate): Transaction =
     copy(skippedDates = (skippedSet() + date.toEpochDay()).joinToString(","))
 
-// Every date an entry happens on within [from, to], skipping deleted single occurrences.
-// Repeats are calculated from the start date (start + n months, etc.), so a monthly entry
-// starting on the 31st stays on the last valid day of each month instead of drifting.
+// Every date an entry happens on within [from, to], skipping deleted single occurrences
+// and stopping at the end date if there is one.
 fun occurrenceDates(t: Transaction, from: LocalDate, to: LocalDate): List<LocalDate> {
     val start = t.date.toLocalDate()
+    val end = t.endDate?.let { LocalDate.ofEpochDay(it) }
     val result = mutableListOf<LocalDate>()
 
     if (t.frequency == Frequency.NONE) {
@@ -35,6 +35,7 @@ fun occurrenceDates(t: Transaction, from: LocalDate, to: LocalDate): List<LocalD
             Frequency.NONE -> start
         }
         if (d.isAfter(to)) break
+        if (end != null && d.isAfter(end)) break
         if (!d.isBefore(from) && d.toEpochDay() !in skipped) result += d
         n++
     }

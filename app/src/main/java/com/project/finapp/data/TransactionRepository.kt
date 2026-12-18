@@ -8,9 +8,11 @@ class TransactionRepository(private val dao: TransactionDao) {
 
     fun observeAll(): Flow<List<Transaction>> = dao.observeAll()
 
-    suspend fun add(t: Transaction) = dao.insert(t)
+    suspend fun add(t: Transaction): Long = dao.insert(t)
 
-    suspend fun update(t: Transaction) = dao.update(t)
+    suspend fun update(t: Transaction): Int = dao.update(t)
 
     suspend fun delete(t: Transaction) = dao.delete(t)
+
+    suspend fun deleteIds(ids: List<Long>) = dao.deleteIds(ids)
 }

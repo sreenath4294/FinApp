@@ -10,7 +10,8 @@ data class Summary(
     val available: Double
 )
 
-// Counts every occurrence that has happened up to and including today.
+// Counts tracked money up to and including today.
+// Entries marked balanceExcluded (EMIs paid before tracking started) are skipped.
 // Money in adds to the balance; money out subtracts from it.
 fun summarize(txs: List<Transaction>, types: List<TransactionType>): Summary {
     val today = LocalDate.now()
@@ -19,6 +20,7 @@ fun summarize(txs: List<Transaction>, types: List<TransactionType>): Summary {
     var available = 0.0
 
     for (t in txs) {
+        if (t.balanceExcluded) continue
         val direction = directions[t.type] ?: continue
         val count = occurrenceDates(t, t.date.toLocalDate(), today).size
         if (count == 0) continue

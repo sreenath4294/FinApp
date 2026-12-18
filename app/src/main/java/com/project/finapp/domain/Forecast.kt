@@ -87,7 +87,8 @@ fun forecast(
     val past = txs.filter {
         it.type == TransactionType.EXPENSE &&
                 it.frequency == Frequency.NONE &&
-                !it.date.toLocalDate().isAfter(today)
+                !it.date.toLocalDate().isAfter(today) &&
+                !it.category.startsWith(LOAN_CATEGORY_PREFIX)
     }
     val expenseColor = typesById[TransactionType.EXPENSE]?.colorArgb ?: FALLBACK_COLOR
     val lookStart = lookbackStart(period, today)

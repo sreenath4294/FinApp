@@ -7,12 +7,14 @@ import com.project.finapp.data.local.KeyValue
 import com.project.finapp.data.local.KeyValueDao
 import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.Direction
+import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.Profile
 import com.project.finapp.data.model.TransactionType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import com.project.finapp.data.model.LoanAdvance
 
 data class AppState(
     val loaded: Boolean = false,
@@ -23,7 +25,8 @@ data class AppState(
     val forecastPeriodKey: String = DEFAULT_FORECAST_PERIOD,
     val types: List<TransactionType> = TransactionType.DEFAULTS,
     val categories: List<Category> = DEFAULT_CATEGORIES,
-    val appLockEnabled: Boolean = false
+    val appLockEnabled: Boolean = false,
+    val loans: List<Loan> = emptyList()
 )
 
 class AppDataRepository(private val dao: KeyValueDao) {
@@ -45,7 +48,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
                 ?: DEFAULT_FORECAST_PERIOD,
             types = map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS,
             categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
-            appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false
+            appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false,
+            loans = map[KEY_LOANS]?.let { decodeLoans(it) } ?: emptyList()
         )
     }
 
@@ -66,6 +70,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
     suspend fun markOnboarded() = put(KEY_ONBOARDED, "true")
 
     suspend fun saveAppLock(enabled: Boolean) = put(KEY_APP_LOCK, enabled.toString())
+
+    suspend fun saveLoans(loans: List<Loan>) = put(KEY_LOANS, encodeLoans(loans))
 
     private suspend fun put(key: String, value: String) = dao.put(KeyValue(key, value))
 
@@ -117,6 +123,81 @@ class AppDataRepository(private val dao: KeyValueDao) {
         }
     }
 
+    private fun encodeLoans(loans: List<Loan>): String {
+        val arr = JSONArray()
+        loans.forEach { l ->
+            val missed = JSONArray()
+            l.missedMonths.forEach { missed.put(it) }
+            val adv = JSONArray()
+            l.advances.forEach { a ->
+                adv.put(JSONObject().put("month", a.month).put("amount", a.amount))
+            }
+            val paidTx = JSONArray()
+            l.paidTxIds.forEach { paidTx.put(it) }
+            arr.put(
+                JSONObject()
+                    .put("id", l.id)
+                    .put("name", l.name)
+                    .put("principal", l.principal)
+                    .put("rate", l.annualRatePercent)
+                    .put("emi", l.emiAmount)
+                    .put("tenure", l.tenureMonths)
+                    .put("sanction", l.sanctionMonth ?: "")
+                    .put("start", l.repaymentStartMonth)
+                    .put("emiDay", l.emiDay)
+                    .put("paid", l.paidCount)
+                    .put("missed", missed)
+                    .put("advances", adv)
+                    .put("countPast", l.countPastEmisInBalance)
+                    .put("series", l.seriesTxId ?: JSONObject.NULL)
+                    .put("paidTx", paidTx)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeLoans(json: String): List<Loan> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            // Loans saved before the timeline fields existed only have a first EMI date
+            val start = o.optString("start", "").ifBlank {
+                java.time.YearMonth.from(
+                    java.time.LocalDate.ofEpochDay(o.getLong("firstEpochDay"))
+                ).toString()
+            }
+            val missedArr = o.optJSONArray("missed")
+            val advArr = o.optJSONArray("advances")
+            val paidArr = o.optJSONArray("paidTx")
+            Loan(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                principal = o.getDouble("principal"),
+                annualRatePercent = o.getDouble("rate"),
+                emiAmount = o.getDouble("emi"),
+                tenureMonths = o.getInt("tenure"),
+                sanctionMonth = o.optString("sanction", "").ifBlank { null },
+                repaymentStartMonth = start,
+                emiDay = o.optInt("emiDay", 1),
+                paidCount = o.optInt("paid", 0),
+                missedMonths = missedArr?.let { a ->
+                    List(a.length()) { idx -> a.getString(idx) }
+                } ?: emptyList(),
+                advances = advArr?.let { a ->
+                    List(a.length()) { idx ->
+                        val x = a.getJSONObject(idx)
+                        LoanAdvance(x.getString("month"), x.getDouble("amount"))
+                    }
+                } ?: emptyList(),
+                countPastEmisInBalance = o.optBoolean("countPast", false),
+                seriesTxId = if (o.isNull("series")) null else o.getLong("series"),
+                paidTxIds = paidArr?.let { a ->
+                    List(a.length()) { idx -> a.getLong(idx) }
+                } ?: emptyList()
+            )
+        }
+    }
+
     private companion object {
         const val KEY_NAME = "profile_name"
         const val KEY_GENDER = "profile_gender"
@@ -127,5 +208,6 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_CATEGORIES = "categories"
         const val KEY_ONBOARDED = "onboarded"
         const val KEY_APP_LOCK = "app_lock_enabled"
+        const val KEY_LOANS = "loans"
     }
 }

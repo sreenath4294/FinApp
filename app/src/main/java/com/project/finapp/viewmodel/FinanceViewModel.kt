@@ -8,10 +8,15 @@ import com.project.finapp.data.AppState
 import com.project.finapp.data.TransactionRepository
 import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.Direction
+import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.Profile
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
 import com.project.finapp.domain.ForecastPeriod
+import com.project.finapp.domain.isClosed
+import com.project.finapp.domain.paidEntry
+import com.project.finapp.domain.paidMonths
+import com.project.finapp.domain.seriesEntry
 import com.project.finapp.domain.withSkipped
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +40,16 @@ class FinanceViewModel(
 
     fun addTransaction(t: Transaction) = viewModelScope.launch { transactions.add(t) }
 
-    fun updateTransaction(t: Transaction) = viewModelScope.launch { transactions.update(t) }
+    fun updateTransaction(t: Transaction) = viewModelScope.launch {
+        // The edit dialog doesn't carry loan-related fields, so keep the saved ones
+        val existing = txs.value.firstOrNull { it.id == t.id }
+        transactions.update(
+            t.copy(
+                endDate = existing?.endDate,
+                balanceExcluded = existing?.balanceExcluded ?: false
+            )
+        )
+    }
 
     fun deleteTransaction(t: Transaction) = viewModelScope.launch { transactions.delete(t) }
 
@@ -68,6 +82,48 @@ class FinanceViewModel(
 
     fun setForecastPeriod(p: ForecastPeriod) = viewModelScope.launch {
         appData.saveForecastPeriod(p.key)
+    }
+
+    // ----- Loans and EMIs -----
+
+    fun addLoan(loan: Loan) = viewModelScope.launch {
+        val synced = syncLoan(loan)
+        appData.saveLoans(appState.value.loans + synced)
+    }
+
+    fun updateLoan(loan: Loan) = viewModelScope.launch {
+        val synced = syncLoan(loan)
+        appData.saveLoans(appState.value.loans.map { if (it.id == loan.id) synced else it })
+    }
+
+    // Records one more EMI as paid, then rebuilds the loan's entries
+    fun markEmiPaid(loan: Loan) = viewModelScope.launch {
+        val current = appState.value.loans.firstOrNull { it.id == loan.id } ?: return@launch
+        if (current.isClosed()) return@launch
+        val updated = syncLoan(current.copy(paidCount = current.paidCount + 1))
+        appData.saveLoans(appState.value.loans.map { if (it.id == loan.id) updated else it })
+    }
+
+    // Stops future EMIs. EMIs already paid stay in Transactions as history.
+    fun deleteLoan(id: String) = viewModelScope.launch {
+        val loan = appState.value.loans.firstOrNull { it.id == id }
+        loan?.seriesTxId?.let { transactions.deleteIds(listOf(it)) }
+        appData.saveLoans(appState.value.loans.filterNot { it.id == id })
+    }
+
+    // Rebuilds the loan's entries: one recurring EMI entry, plus one entry per paid EMI.
+    // Returns the loan with the new entry ids saved on it.
+    private suspend fun syncLoan(loan: Loan): Loan {
+        val today = LocalDate.now()
+        if (loan.paidTxIds.isNotEmpty()) transactions.deleteIds(loan.paidTxIds)
+        val paidIds = loan.paidMonths().sorted().map { m ->
+            transactions.add(loan.paidEntry(m, today))
+        }
+        val series = loan.seriesEntry(today)
+        val seriesId = loan.seriesTxId
+            ?.takeIf { transactions.update(series.copy(id = it)) > 0 }
+            ?: transactions.add(series)
+        return loan.copy(seriesTxId = seriesId, paidTxIds = paidIds)
     }
 
     // ----- Transaction types -----

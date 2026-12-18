@@ -14,11 +14,15 @@ interface TransactionDao {
     fun observeAll(): Flow<List<Transaction>>
 
     @Insert
-    suspend fun insert(t: Transaction)
+    suspend fun insert(t: Transaction): Long
 
+    // Returns the number of rows updated, so callers can tell if the row still exists
     @Update
-    suspend fun update(t: Transaction)
+    suspend fun update(t: Transaction): Int
 
     @Delete
     suspend fun delete(t: Transaction)
+
+    @Query("DELETE FROM transactions WHERE id IN (:ids)")
+    suspend fun deleteIds(ids: List<Long>)
 }
