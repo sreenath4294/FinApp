@@ -15,8 +15,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Direction
+import com.project.finapp.data.model.Frequency
 import com.project.finapp.domain.UpcomingItem
 import com.project.finapp.ui.common.DAY_MONTH
+import com.project.finapp.ui.common.freqLabel
 import com.project.finapp.ui.common.money
 
 @Composable
@@ -27,6 +29,12 @@ fun UpcomingRow(
     onDelete: (() -> Unit)? = null
 ) {
     val sign = if (u.direction == Direction.IN) "+" else "-"
+    val date = u.date.format(DAY_MONTH)
+    val subtitle = if (u.frequency == Frequency.NONE) {
+        date
+    } else {
+        "Repeats ${freqLabel(u.frequency).lowercase()} · next $date"
+    }
 
     SwipeToDeleteRow(onDelete = onDelete) {
         Card(
@@ -60,9 +68,11 @@ fun UpcomingRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        u.date.format(DAY_MONTH),
+                        subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(

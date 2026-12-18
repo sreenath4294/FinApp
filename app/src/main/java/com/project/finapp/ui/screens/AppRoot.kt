@@ -14,14 +14,15 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.project.finapp.viewmodel.FinanceViewModel
-import androidx.compose.runtime.saveable.rememberSaveable
 
 sealed class Route {
     data object Home : Route()
     data object Transactions : Route()
+    data object Scheduled : Route()
     data object Balance : Route()
     data object NetWorth : Route()
     data object Forecast : Route()
@@ -70,10 +71,16 @@ fun AppRoot(vm: FinanceViewModel) {
                         onOpenBalance = { route = Route.Balance },
                         onOpenNetWorth = { route = Route.NetWorth },
                         onOpenForecast = { route = Route.Forecast },
-                        onOpenTransactions = { route = Route.Transactions }
+                        onOpenTransactions = { route = Route.Transactions },
+                        onOpenScheduled = { route = Route.Scheduled }
                     )
 
                     Route.Transactions -> TransactionsScreen(
+                        vm = vm,
+                        onBack = { route = Route.Home }
+                    )
+
+                    Route.Scheduled -> ScheduledScreen(
                         vm = vm,
                         onBack = { route = Route.Home }
                     )

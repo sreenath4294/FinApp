@@ -22,6 +22,7 @@ import com.project.finapp.domain.forecast
 import com.project.finapp.domain.netWorth
 import com.project.finapp.domain.occurrenceFor
 import com.project.finapp.domain.occurrencesBetween
+import com.project.finapp.domain.scheduledUpcoming
 import com.project.finapp.domain.summarize
 import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.accent
@@ -43,7 +44,8 @@ fun HomeScreen(
     onOpenBalance: () -> Unit,
     onOpenNetWorth: () -> Unit,
     onOpenForecast: () -> Unit,
-    onOpenTransactions: () -> Unit
+    onOpenTransactions: () -> Unit,
+    onOpenScheduled: () -> Unit
 ) {
     val txs by vm.txs.collectAsState()
     val state by vm.appState.collectAsState()
@@ -66,6 +68,8 @@ fun HomeScreen(
             .sortedWith(compareByDescending<Occurrence> { it.date }.thenByDescending { it.source.id })
             .take(5)
     }
+    // Next three scheduled occurrences, from tomorrow onward
+    val scheduled = remember(txs, state.types) { scheduledUpcoming(txs, state.types) }
     val firstName = state.profile.name.trim().substringBefore(' ')
 
     Scaffold(
@@ -119,6 +123,23 @@ fun HomeScreen(
                         type = typesById[occ.source.type] ?: fallbackType(occ.source.type),
                         onEdit = { editingId = occ.source.id },
                         onDelete = { pendingDelete = occ }
+                    )
+                }
+            }
+
+            item { SectionHeader("Scheduled", onClick = onOpenScheduled) }
+            if (scheduled.isEmpty()) {
+                item { HintText("Nothing scheduled in the next 12 months.") }
+            } else {
+                items(
+                    scheduled.take(3),
+                    key = { "sched_${it.sourceId}_${it.date.toEpochDay()}" }
+                ) { u ->
+                    UpcomingRow(
+                        u = u,
+                        color = typesById[u.typeId]?.accent() ?: MaterialTheme.colorScheme.primary,
+                        onEdit = { editingId = u.sourceId },
+                        onDelete = { txs.occurrenceFor(u.sourceId, u.date)?.let { pendingDelete = it } }
                     )
                 }
             }
