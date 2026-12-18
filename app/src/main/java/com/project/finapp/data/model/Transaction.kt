@@ -19,7 +19,13 @@ data class Transaction(
     // NONE = one-time entry; anything else = recurring
     val frequency: Frequency = Frequency.NONE,
     val nextDue: Long? = null,
-    // Epoch days of single occurrences deleted from a recurring entry, comma separated
+    // Epoch days of single occurrences that are skipped, comma separated
     @ColumnInfo(name = "skipped_dates", defaultValue = "''")
-    val skippedDates: String = ""
+    val skippedDates: String = "",
+    // Last date of a recurring entry as an epoch day. Null means it never ends.
+    @ColumnInfo(name = "end_date")
+    val endDate: Long? = null,
+    // True for entries that don't affect the balance, such as EMIs paid before tracking started
+    @ColumnInfo(name = "balance_excluded", defaultValue = "0")
+    val balanceExcluded: Boolean = false
 )

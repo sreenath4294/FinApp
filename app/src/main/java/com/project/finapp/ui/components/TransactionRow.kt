@@ -36,6 +36,7 @@ fun TransactionRow(
         add(occ.date.format(DAY_MONTH))
         if (t.frequency != Frequency.NONE) add(freqLabel(t.frequency).lowercase() + " repeat")
         if (t.note.isNotBlank()) add(t.note)
+        if (t.balanceExcluded) add("history, not in balance")
     }.joinToString(" · ")
 
     SwipeToDeleteRow(onDelete = onDelete) {
