@@ -17,3 +17,10 @@ enum class HomeSection(val key: String, val label: String) {
     FORECAST("forecast", "Forecast"),
     LOANS("loans", "Loans & EMIs")
 }
+
+// Light, dark, or follow the phone
+enum class ThemeMode(val key: String, val label: String) {
+    SYSTEM("system", "System"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark")
+}

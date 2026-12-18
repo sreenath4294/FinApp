@@ -18,6 +18,7 @@ import com.project.finapp.security.requestDeviceAuth
 import com.project.finapp.ui.dialogs.CurrencyDialog
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.project.finapp.config.ThemeMode
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -27,7 +28,8 @@ fun SettingsScreen(
     onCurrency: (String) -> Unit,
     onForecastPeriod: (ForecastPeriod) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
-    onHomeSection: (HomeSection, Boolean) -> Unit
+    onHomeSection: (HomeSection, Boolean) -> Unit,
+    onThemeMode: (ThemeMode) -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as FragmentActivity
@@ -77,6 +79,7 @@ fun SettingsScreen(
             enabled = state.appLockEnabled,
             onToggle = { changeAppLock(it) }
         )
+        AppearanceCard(mode = state.themeMode, onMode = onThemeMode)
 
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

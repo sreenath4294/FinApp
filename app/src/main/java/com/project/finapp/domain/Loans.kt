@@ -8,6 +8,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlin.math.pow
+import com.project.finapp.data.model.LoanAdvance
 
 // Expenses created from loan EMIs use this prefix in their category.
 // Anticipated spending skips them, so an EMI isn't estimated twice.
@@ -151,4 +152,18 @@ fun paidTillLastMonth(start: YearMonth, tenure: Int, missed: Set<YearMonth>, tod
         if (m !in missed) count++
     }
     return count
+}
+
+// The Transaction that records one advance payment.
+// Dated on the advance's exact date if it has one, otherwise the 1st of its month.
+fun Loan.advanceEntry(a: LoanAdvance): Transaction {
+    val day = a.epochDay?.let { LocalDate.ofEpochDay(it) }
+        ?: (parseMonth(a.month) ?: YearMonth.from(LocalDate.now())).atDay(1)
+    return Transaction(
+        type = TransactionType.EXPENSE,
+        amount = a.amount,
+        category = LOAN_CATEGORY_PREFIX + name,
+        note = "Advance payment",
+        date = day.toStartOfDayMillis()
+    )
 }

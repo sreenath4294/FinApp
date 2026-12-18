@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.LoanAdvance
 import com.project.finapp.domain.MAX_TENURE_MONTHS
+import com.project.finapp.domain.MAX_TENURE_MONTHS
 import com.project.finapp.domain.label
 import com.project.finapp.domain.ledger
 import com.project.finapp.domain.monthlyInterest
@@ -28,7 +29,12 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-private data class AdvanceRow(val month: YearMonth?, val amount: String)
+private data class AdvanceRow(
+    val month: YearMonth?,
+    val amount: String,
+    val txId: Long? = null,
+    val epochDay: Long? = null
+)
 
 private enum class PaidMode { COUNT, TILL_LAST_MONTH }
 
@@ -78,7 +84,9 @@ fun LoanDialog(
     val advances = remember {
         mutableStateListOf<AdvanceRow>().apply {
             addAll(
-                initial?.advances?.map { AdvanceRow(parseMonth(it.month), it.amount.plainText()) }
+                initial?.advances?.map {
+                    AdvanceRow(parseMonth(it.month), it.amount.plainText(), it.txId, it.epochDay)
+                }
                     ?: emptyList()
             )
         }
@@ -132,7 +140,7 @@ fun LoanDialog(
         val adv = advances.map { row ->
             val month = row.month ?: return null
             val amount = row.amount.toDoubleOrNull()?.takeIf { it > 0 } ?: return null
-            LoanAdvance(month.toString(), amount)
+            LoanAdvance(month.toString(), amount, row.txId, row.epochDay)
         }
 
         return Loan(
@@ -420,8 +428,7 @@ fun LoanDialog(
                                 MonthField(
                                     label = "Paid in",
                                     value = row.month,
-                                    onValueChange = { advances[i] = row.copy(month = it) },
-                                    allowClear = true
+                                    onValueChange = { advances[i] = row.copy(month = it, epochDay = null) },                                    allowClear = true
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedTextField(
