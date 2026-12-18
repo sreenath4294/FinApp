@@ -35,6 +35,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.project.finapp.ui.components.SortToggle
+import com.project.finapp.ui.dialogs.EditEntryRouter
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 private val MONTH_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
@@ -54,7 +55,6 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     // true = newest first (default), false = oldest first
     var descending by rememberSaveable { mutableStateOf(true) }
-    val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
     val currentMonth = YearMonth.now()
@@ -185,6 +185,8 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
         AddTransactionDialog(
             types = state.types,
             categories = state.categories,
+            loans = state.loans,
+            onAdvance = { loan, tx -> vm.addLoanAdvance(loan, tx) },
             onDismiss = { showAdd = false },
             onSave = { entry ->
                 vm.addTransaction(entry)
@@ -193,16 +195,15 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
         )
     }
 
-    editing?.let { t ->
-        AddTransactionDialog(
-            initial = t,
+    editingId?.let { id ->
+        EditEntryRouter(
+            txId = id,
+            txs = txs,
+            loans = state.loans,
             types = state.types,
             categories = state.categories,
-            onDismiss = { editingId = null },
-            onSave = { entry ->
-                vm.updateTransaction(entry)
-                editingId = null
-            }
+            vm = vm,
+            onClose = { editingId = null }
         )
     }
 

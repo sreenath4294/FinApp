@@ -39,6 +39,7 @@ import com.project.finapp.ui.components.SwipeToDeleteRow
 import com.project.finapp.ui.components.UpcomingRow
 import com.project.finapp.ui.dialogs.AddTransactionDialog
 import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
+import com.project.finapp.ui.dialogs.EditEntryRouter
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.LocalDate
 
@@ -60,7 +61,6 @@ fun HomeScreen(
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
     // true = newest first (default), false = oldest first. Applies to Recent transactions.
     var recentDescending by rememberSaveable { mutableStateOf(true) }
-    val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
     val summary = remember(txs, state.types) { summarize(txs, state.types) }
@@ -177,6 +177,8 @@ fun HomeScreen(
         AddTransactionDialog(
             types = state.types,
             categories = state.categories,
+            loans = state.loans,
+            onAdvance = { loan, tx -> vm.addLoanAdvance(loan, tx) },
             onDismiss = { showAdd = false },
             onSave = { entry ->
                 vm.addTransaction(entry)
@@ -185,16 +187,15 @@ fun HomeScreen(
         )
     }
 
-    editing?.let { t ->
-        AddTransactionDialog(
-            initial = t,
+    editingId?.let { id ->
+        EditEntryRouter(
+            txId = id,
+            txs = txs,
+            loans = state.loans,
             types = state.types,
             categories = state.categories,
-            onDismiss = { editingId = null },
-            onSave = { entry ->
-                vm.updateTransaction(entry)
-                editingId = null
-            }
+            vm = vm,
+            onClose = { editingId = null }
         )
     }
 

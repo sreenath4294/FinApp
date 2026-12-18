@@ -120,7 +120,8 @@ fun AppRoot(vm: FinanceViewModel) {
                         onCurrency = { vm.setCurrency(it) },
                         onForecastPeriod = { vm.setForecastPeriod(it) },
                         onToggleAppLock = { vm.setAppLock(it) },
-                        onHomeSection = { section, shown -> vm.setHomeSection(section, shown) }
+                        onHomeSection = { section, shown -> vm.setHomeSection(section, shown) },
+                        onThemeMode = { vm.setThemeMode(it) }
                     )
 
                     Route.Categories -> CategoriesScreen(

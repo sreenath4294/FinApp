@@ -4,6 +4,7 @@ import com.project.finapp.config.DEFAULT_CATEGORIES
 import com.project.finapp.config.DEFAULT_CURRENCY
 import com.project.finapp.config.DEFAULT_FORECAST_PERIOD
 import com.project.finapp.config.HomeSection
+import com.project.finapp.config.ThemeMode
 import com.project.finapp.data.local.KeyValue
 import com.project.finapp.data.local.KeyValueDao
 import com.project.finapp.data.model.Category
@@ -22,14 +23,13 @@ data class AppState(
     val onboarded: Boolean = false,
     val profile: Profile = Profile(),
     val currency: String = DEFAULT_CURRENCY,
-    // "7", "30", "60", "90", "WEEK" or "MONTH"
     val forecastPeriodKey: String = DEFAULT_FORECAST_PERIOD,
     val types: List<TransactionType> = TransactionType.DEFAULTS,
     val categories: List<Category> = DEFAULT_CATEGORIES,
     val appLockEnabled: Boolean = false,
     val loans: List<Loan> = emptyList(),
-    // Which optional Home sections are shown. All on by default.
-    val homeSections: Set<HomeSection> = HomeSection.entries.toSet()
+    val homeSections: Set<HomeSection> = HomeSection.entries.toSet(),
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
 
 class AppDataRepository(private val dao: KeyValueDao) {
@@ -54,7 +54,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
             loans = map[KEY_LOANS]?.let { decodeLoans(it) } ?: emptyList(),
             homeSections = HomeSection.entries.filter { section ->
                 map[SECTION_PREFIX + section.key]?.toBooleanStrictOrNull() ?: true
-            }.toSet()
+            }.toSet(),
+            themeMode = ThemeMode.entries.firstOrNull { it.key == map[KEY_THEME] } ?: ThemeMode.SYSTEM
         )
     }
 
@@ -80,6 +81,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
 
     suspend fun saveHomeSection(section: HomeSection, shown: Boolean) =
         put(SECTION_PREFIX + section.key, shown.toString())
+
+    suspend fun saveThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.key)
 
     private suspend fun put(key: String, value: String) = dao.put(KeyValue(key, value))
 
@@ -137,7 +140,13 @@ class AppDataRepository(private val dao: KeyValueDao) {
             l.missedMonths.forEach { missed.put(it) }
             val adv = JSONArray()
             l.advances.forEach { a ->
-                adv.put(JSONObject().put("month", a.month).put("amount", a.amount))
+                adv.put(
+                    JSONObject()
+                        .put("month", a.month)
+                        .put("amount", a.amount)
+                        .put("txId", a.txId ?: JSONObject.NULL)
+                        .put("epochDay", a.epochDay ?: JSONObject.NULL)
+                )
             }
             val paidTx = JSONArray()
             l.paidTxIds.forEach { paidTx.put(it) }
@@ -191,7 +200,12 @@ class AppDataRepository(private val dao: KeyValueDao) {
                 advances = advArr?.let { a ->
                     List(a.length()) { idx ->
                         val x = a.getJSONObject(idx)
-                        LoanAdvance(x.getString("month"), x.getDouble("amount"))
+                        LoanAdvance(
+                            month = x.getString("month"),
+                            amount = x.getDouble("amount"),
+                            txId = if (x.isNull("txId")) null else x.getLong("txId"),
+                            epochDay = if (x.isNull("epochDay")) null else x.getLong("epochDay")
+                        )
                     }
                 } ?: emptyList(),
                 countPastEmisInBalance = o.optBoolean("countPast", false),
@@ -213,6 +227,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_ONBOARDED = "onboarded"
         const val KEY_APP_LOCK = "app_lock_enabled"
         const val KEY_LOANS = "loans"
+        const val KEY_THEME = "theme_mode"
         const val SECTION_PREFIX = "home_section_"
     }
 }

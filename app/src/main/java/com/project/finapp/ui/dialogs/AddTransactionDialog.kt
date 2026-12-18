@@ -7,14 +7,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.Frequency
+import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
+import com.project.finapp.domain.LOAN_CATEGORY_PREFIX
 import com.project.finapp.domain.toLocalDate
 import com.project.finapp.domain.toStartOfDayMillis
 import com.project.finapp.ui.common.LocalCurrency
@@ -35,10 +38,14 @@ fun AddTransactionDialog(
     initial: Transaction? = null,
     types: List<TransactionType>,
     categories: List<Category>,
+    loans: List<Loan> = emptyList(),
+    onAdvance: ((Loan, Transaction) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (Transaction) -> Unit
 ) {
     val editing = initial != null
+    // Advance payments are only offered for new entries when there is a loan to apply them to
+    val canAdvance = !editing && onAdvance != null && loans.isNotEmpty()
     val defaultType = if (types.any { it.id == TransactionType.EXPENSE }) {
         TransactionType.EXPENSE
     } else {
@@ -51,9 +58,12 @@ fun AddTransactionDialog(
     var category by remember { mutableStateOf(initial?.category ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var date by remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
+    var advanceOn by remember { mutableStateOf(false) }
+    var advanceLoanId by remember { mutableStateOf<String?>(null) }
 
     val parsed = amount.toDoubleOrNull()
-    val valid = parsed != null && parsed > 0
+    val selectedLoan = loans.firstOrNull { it.id == advanceLoanId }
+    val valid = parsed != null && parsed > 0 && (!advanceOn || selectedLoan != null)
     val suggestions = remember(type, categories) {
         categories.filter { it.typeId == type }.map { it.name }
     }
@@ -62,25 +72,73 @@ fun AddTransactionDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         title = {
-            Text(if (editing) "Edit entry" else "New entry", fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    advanceOn -> "Loan advance payment"
+                    editing -> "Edit entry"
+                    else -> "New entry"
+                },
+                fontWeight = FontWeight.Bold
+            )
         },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                Text(
-                    "Type",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    types.forEach { t ->
-                        FilterChip(
-                            selected = type == t.id,
-                            onClick = { type = t.id },
-                            label = { Text(t.name) }
+                if (canAdvance) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Loan advance payment",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                "Records a prepayment against a loan. It reduces the loan's outstanding and your balance on this date. A future date is scheduled.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = advanceOn,
+                            onCheckedChange = {
+                                advanceOn = it
+                                if (it && advanceLoanId == null) advanceLoanId = loans.first().id
+                            }
                         )
+                    }
+                    if (advanceOn) {
+                        Text(
+                            "Loan",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            loans.forEach { l ->
+                                FilterChip(
+                                    selected = advanceLoanId == l.id,
+                                    onClick = { advanceLoanId = l.id },
+                                    label = { Text(l.name) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!advanceOn) {
+                    Text(
+                        "Type",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        types.forEach { t ->
+                            FilterChip(
+                                selected = type == t.id,
+                                onClick = { type = t.id },
+                                label = { Text(t.name) }
+                            )
+                        }
                     }
                 }
 
@@ -94,30 +152,32 @@ fun AddTransactionDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = { Text("Category") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val typeName = types.firstOrNull { it.id == type }?.name ?: "this type"
-                if (suggestions.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        suggestions.forEach { s ->
-                            FilterChip(
-                                selected = category == s,
-                                onClick = { category = s },
-                                label = { Text(s) }
-                            )
-                        }
-                    }
-                } else {
-                    Text(
-                        "No categories saved for $typeName yet. Add them in Settings → Categories.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (!advanceOn) {
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = { category = it },
+                        label = { Text("Category") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    if (suggestions.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            suggestions.forEach { s ->
+                                FilterChip(
+                                    selected = category == s,
+                                    onClick = { category = s },
+                                    label = { Text(s) }
+                                )
+                            }
+                        }
+                    } else {
+                        val typeName = types.firstOrNull { it.id == type }?.name ?: "this type"
+                        Text(
+                            "No categories saved for $typeName yet. Add them in Settings → Categories.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 OutlinedTextField(
@@ -129,30 +189,32 @@ fun AddTransactionDialog(
                 )
 
                 Text(
-                    "Date",
+                    if (advanceOn) "Advance date" else "Date",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 DatePickerField(dateMillis = date, onDateChange = { date = it })
-                Text(
-                    if (freq == Frequency.NONE) "One-time entry, dated on the day you pick"
-                    else "Repeats starting on the date you pick",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
-                Text(
-                    "Repeats",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Frequency.entries.forEach { f ->
-                        FilterChip(
-                            selected = freq == f,
-                            onClick = { freq = f },
-                            label = { Text(freqLabel(f)) }
-                        )
+                if (!advanceOn) {
+                    Text(
+                        if (freq == Frequency.NONE) "One-time entry, dated on the day you pick"
+                        else "Repeats starting on the date you pick",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Repeats",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Frequency.entries.forEach { f ->
+                            FilterChip(
+                                selected = freq == f,
+                                onClick = { freq = f },
+                                label = { Text(freqLabel(f)) }
+                            )
+                        }
                     }
                 }
             }
@@ -162,24 +224,47 @@ fun AddTransactionDialog(
                 enabled = valid,
                 onClick = {
                     val amt = parsed ?: return@TextButton
-                    onSave(
-                        Transaction(
-                            id = initial?.id ?: 0L,
-                            type = type,
-                            amount = amt,
-                            category = category.ifBlank {
-                                types.firstOrNull { it.id == type }?.name ?: type
-                            },
-                            note = note,
-                            date = date,
-                            frequency = freq,
-                            nextDue = if (freq == Frequency.NONE) null else date,
-                            skippedDates = initial?.skippedDates ?: ""
+                    val loanSel = selectedLoan
+                    if (advanceOn && loanSel != null && onAdvance != null) {
+                        onAdvance(
+                            loanSel,
+                            Transaction(
+                                type = TransactionType.EXPENSE,
+                                amount = amt,
+                                category = LOAN_CATEGORY_PREFIX + loanSel.name,
+                                note = note.ifBlank { "Advance payment" },
+                                date = date
+                            )
                         )
-                    )
+                    } else {
+                        onSave(
+                            Transaction(
+                                id = initial?.id ?: 0L,
+                                type = type,
+                                amount = amt,
+                                category = category.ifBlank {
+                                    types.firstOrNull { it.id == type }?.name ?: type
+                                },
+                                note = note,
+                                date = date,
+                                frequency = freq,
+                                nextDue = if (freq == Frequency.NONE) null else date,
+                                skippedDates = initial?.skippedDates ?: ""
+                            )
+                        )
+                    }
+                    // Close the dialog after either save path
+                    onDismiss()
                 }
             ) {
-                Text(if (editing) "Update" else "Save", fontWeight = FontWeight.SemiBold)
+                Text(
+                    when {
+                        advanceOn -> "Save advance"
+                        editing -> "Update"
+                        else -> "Save"
+                    },
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

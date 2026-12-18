@@ -32,6 +32,7 @@ import com.project.finapp.viewmodel.FinanceViewModel
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.project.finapp.ui.components.SortToggle
+import com.project.finapp.ui.dialogs.EditEntryRouter
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -41,7 +42,6 @@ fun ForecastScreen(vm: FinanceViewModel, onBack: () -> Unit) {
 
     var editingId by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
-    val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
     // false = soonest first (default), true = latest first
     var descending by rememberSaveable { mutableStateOf(false) }
 
@@ -150,16 +150,15 @@ fun ForecastScreen(vm: FinanceViewModel, onBack: () -> Unit) {
         }
     }
 
-    editing?.let { t ->
-        AddTransactionDialog(
-            initial = t,
+    editingId?.let { id ->
+        EditEntryRouter(
+            txId = id,
+            txs = txs,
+            loans = state.loans,
             types = state.types,
             categories = state.categories,
-            onDismiss = { editingId = null },
-            onSave = { entry ->
-                vm.updateTransaction(entry)
-                editingId = null
-            }
+            vm = vm,
+            onClose = { editingId = null }
         )
     }
 

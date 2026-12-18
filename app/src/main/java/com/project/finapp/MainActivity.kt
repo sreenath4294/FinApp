@@ -58,8 +58,8 @@ class MainActivity : FragmentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
 
         setContent {
-            FinanceTheme {
-                val state by vm.appState.collectAsState()
+            val state by vm.appState.collectAsState()
+            FinanceTheme(mode = state.themeMode) {
                 CompositionLocalProvider(LocalCurrency provides state.currency) {
                     AppRoot(vm)
                 }

@@ -3,28 +3,33 @@ package com.project.finapp.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.project.finapp.config.DEFAULT_CURRENCY
+import com.project.finapp.config.HomeSection
+import com.project.finapp.config.ThemeMode
 import com.project.finapp.data.AppDataRepository
 import com.project.finapp.data.AppState
 import com.project.finapp.data.TransactionRepository
 import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Loan
+import com.project.finapp.data.model.LoanAdvance
 import com.project.finapp.data.model.Profile
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
 import com.project.finapp.domain.ForecastPeriod
+import com.project.finapp.domain.advanceEntry
 import com.project.finapp.domain.isClosed
 import com.project.finapp.domain.paidEntry
 import com.project.finapp.domain.paidMonths
 import com.project.finapp.domain.seriesEntry
+import com.project.finapp.domain.toLocalDate
 import com.project.finapp.domain.withSkipped
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
-import com.project.finapp.config.HomeSection
 
 class FinanceViewModel(
     private val transactions: TransactionRepository,
@@ -42,7 +47,6 @@ class FinanceViewModel(
     fun addTransaction(t: Transaction) = viewModelScope.launch { transactions.add(t) }
 
     fun updateTransaction(t: Transaction) = viewModelScope.launch {
-        // The edit dialog doesn't carry loan-related fields, so keep the saved ones
         val existing = txs.value.firstOrNull { it.id == t.id }
         transactions.update(
             t.copy(
@@ -52,10 +56,17 @@ class FinanceViewModel(
         )
     }
 
-    fun deleteTransaction(t: Transaction) = viewModelScope.launch { transactions.delete(t) }
+    fun deleteTransaction(t: Transaction) = viewModelScope.launch {
+        // A loan advance is removed from its loan, so the loan and balance stay in step
+        val owner = appState.value.loans.firstOrNull { l -> l.advances.any { it.txId == t.id } }
+        if (owner != null) {
+            replaceLoan(syncLoan(owner.copy(advances = owner.advances.filterNot { it.txId == t.id })))
+        } else {
+            transactions.delete(t)
+        }
+    }
 
     fun deleteOccurrence(t: Transaction, date: LocalDate) = viewModelScope.launch {
-        // Read the latest saved version so earlier deletions aren't overwritten
         val current = txs.value.firstOrNull { it.id == t.id } ?: t
         transactions.update(current.withSkipped(date))
     }
@@ -70,7 +81,6 @@ class FinanceViewModel(
             appData.markOnboarded()
         }
 
-    // Call only after the phone's unlock prompt has succeeded
     fun setAppLock(enabled: Boolean) = viewModelScope.launch { appData.saveAppLock(enabled) }
 
     fun saveProfile(p: Profile) = viewModelScope.launch { appData.saveProfile(p) }
@@ -85,7 +95,9 @@ class FinanceViewModel(
         appData.saveForecastPeriod(p.key)
     }
 
-    // ----- Home sections -----
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch {
+        appData.saveThemeMode(mode)
+    }
 
     fun setHomeSection(section: HomeSection, shown: Boolean) = viewModelScope.launch {
         appData.saveHomeSection(section, shown)
@@ -99,38 +111,69 @@ class FinanceViewModel(
     }
 
     fun updateLoan(loan: Loan) = viewModelScope.launch {
-        val synced = syncLoan(loan)
-        appData.saveLoans(appState.value.loans.map { if (it.id == loan.id) synced else it })
+        replaceLoan(syncLoan(loan))
     }
 
-    // Records one more EMI as paid, then rebuilds the loan's entries
     fun markEmiPaid(loan: Loan) = viewModelScope.launch {
         val current = appState.value.loans.firstOrNull { it.id == loan.id } ?: return@launch
         if (current.isClosed()) return@launch
-        val updated = syncLoan(current.copy(paidCount = current.paidCount + 1))
-        appData.saveLoans(appState.value.loans.map { if (it.id == loan.id) updated else it })
+        replaceLoan(syncLoan(current.copy(paidCount = current.paidCount + 1)))
     }
 
-    // Stops future EMIs. EMIs already paid stay in Transactions as history.
+    // Records an advance payment against a loan. The entry's date decides when it hits the
+    // balance; the loan's outstanding changes once the advance's month arrives.
+    fun addLoanAdvance(loan: Loan, tx: Transaction) = viewModelScope.launch {
+        val current = appState.value.loans.firstOrNull { it.id == loan.id } ?: return@launch
+        val day = tx.date.toLocalDate()
+        val adv = LoanAdvance(
+            month = YearMonth.from(day).toString(),
+            amount = tx.amount,
+            epochDay = day.toEpochDay()
+        )
+        replaceLoan(syncLoan(current.copy(advances = current.advances + adv)))
+    }
+
+    // Stops future EMIs. EMIs and advances already recorded stay in Transactions as history.
     fun deleteLoan(id: String) = viewModelScope.launch {
         val loan = appState.value.loans.firstOrNull { it.id == id }
         loan?.seriesTxId?.let { transactions.deleteIds(listOf(it)) }
         appData.saveLoans(appState.value.loans.filterNot { it.id == id })
     }
 
-    // Rebuilds the loan's entries: one recurring EMI entry, plus one entry per paid EMI.
-    // Returns the loan with the new entry ids saved on it.
+    // Rebuilds the loan's entries: the recurring EMI, paid EMIs, and advances.
+    // Advance entries removed from the loan are deleted, and edited ones are updated.
     private suspend fun syncLoan(loan: Loan): Loan {
         val today = LocalDate.now()
+        val previous = appState.value.loans.firstOrNull { it.id == loan.id }
+
+        val keptAdvanceIds = loan.advances.mapNotNull { it.txId }.toSet()
+        val removedAdvanceIds = previous?.advances
+            ?.mapNotNull { it.txId }
+            ?.filter { it !in keptAdvanceIds }
+            .orEmpty()
+        if (removedAdvanceIds.isNotEmpty()) transactions.deleteIds(removedAdvanceIds)
+
         if (loan.paidTxIds.isNotEmpty()) transactions.deleteIds(loan.paidTxIds)
         val paidIds = loan.paidMonths().sorted().map { m ->
             transactions.add(loan.paidEntry(m, today))
         }
+
+        val advances = loan.advances.map { a ->
+            val tx = loan.advanceEntry(a)
+            val id = a.txId?.takeIf { transactions.update(tx.copy(id = it)) > 0 }
+                ?: transactions.add(tx)
+            a.copy(txId = id)
+        }
+
         val series = loan.seriesEntry(today)
-        val seriesId = loan.seriesTxId
-            ?.takeIf { transactions.update(series.copy(id = it)) > 0 }
+        val seriesId = loan.seriesTxId?.takeIf { transactions.update(series.copy(id = it)) > 0 }
             ?: transactions.add(series)
-        return loan.copy(seriesTxId = seriesId, paidTxIds = paidIds)
+
+        return loan.copy(advances = advances, seriesTxId = seriesId, paidTxIds = paidIds)
+    }
+
+    private suspend fun replaceLoan(loan: Loan) {
+        appData.saveLoans(appState.value.loans.map { if (it.id == loan.id) loan else it })
     }
 
     // ----- Transaction types -----
