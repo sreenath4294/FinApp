@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.project.finapp.domain.Occurrence
@@ -14,6 +15,7 @@ import com.project.finapp.domain.scheduledUpcoming
 import com.project.finapp.ui.common.DetailHeader
 import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.components.FilterRow
+import com.project.finapp.ui.components.SortToggle
 import com.project.finapp.ui.components.UpcomingRow
 import com.project.finapp.ui.dialogs.AddTransactionDialog
 import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
@@ -27,12 +29,15 @@ fun ScheduledScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     var editingId by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
     var selectedType by remember { mutableStateOf<String?>(null) }
+    // false = soonest first (default), true = latest first
+    var descending by rememberSaveable { mutableStateOf(false) }
     val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
     val all = remember(txs, state.types) { scheduledUpcoming(txs, state.types) }
-    val filtered = remember(all, selectedType) {
+    val filtered = remember(all, selectedType, descending) {
         all.filter { selectedType == null || it.typeId == selectedType }
+            .let { if (descending) it.sortedByDescending { u -> u.date } else it }
     }
 
     Column(
@@ -41,7 +46,13 @@ fun ScheduledScreen(vm: FinanceViewModel, onBack: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DetailHeader("Scheduled", onBack)
+        DetailHeader(
+            "Scheduled",
+            onBack,
+            trailing = {
+                SortToggle(descending = descending, onToggle = { descending = !descending })
+            }
+        )
 
         Text(
             "One entry per schedule, with its next date. Covers the next $SCHEDULE_MONTHS months.",

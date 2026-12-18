@@ -30,6 +30,8 @@ import com.project.finapp.ui.theme.GREEN
 import com.project.finapp.ui.theme.RED
 import com.project.finapp.viewmodel.FinanceViewModel
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.project.finapp.ui.components.SortToggle
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -40,21 +42,35 @@ fun ForecastScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     var editingId by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
     val editing = editingId?.let { id -> txs.firstOrNull { it.id == id } }
+    // false = soonest first (default), true = latest first
+    var descending by rememberSaveable { mutableStateOf(false) }
 
     val period = ForecastPeriod.fromKey(state.forecastPeriodKey)
     val summary = remember(txs, state.types) { summarize(txs, state.types) }
     val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available) {
         forecast(txs, state.types, period, summary.available)
     }
-    val incomeItems = remember(fc) { fc.upcoming.filter { it.direction == Direction.IN } }
-    val fixedItems = remember(fc) { fc.upcoming.filter { it.direction == Direction.OUT } }
+    val incomeItems = remember(fc, descending) {
+        fc.upcoming.filter { it.direction == Direction.IN }.let { if (descending) it.reversed() else it }
+    }
+    val fixedItems = remember(fc, descending) {
+        fc.upcoming.filter { it.direction == Direction.OUT }.let { if (descending) it.reversed() else it }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { DetailHeader("Forecast", onBack) }
+        item {
+            DetailHeader(
+                "Forecast",
+                onBack,
+                trailing = {
+                    SortToggle(descending = descending, onToggle = { descending = !descending })
+                }
+            )
+        }
 
         item {
             FlowRow(
