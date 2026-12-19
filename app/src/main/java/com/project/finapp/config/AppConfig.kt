@@ -15,7 +15,8 @@ val CURRENCY_OPTIONS = listOf(
 enum class HomeSection(val key: String, val label: String) {
     NET_WORTH("net_worth", "Net worth"),
     FORECAST("forecast", "Forecast"),
-    LOANS("loans", "Loans & EMIs")
+    LOANS("loans", "Loans & EMIs"),
+    CARDS("cards", "Credit cards")
 }
 
 // Light, dark, or follow the phone

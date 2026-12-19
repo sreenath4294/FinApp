@@ -7,7 +7,7 @@ import com.project.finapp.data.model.Transaction
 
 @Database(
     entities = [Transaction::class, KeyValue::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

@@ -27,5 +27,8 @@ data class Transaction(
     val endDate: Long? = null,
     // True for entries that don't affect the balance, such as EMIs paid before tracking started
     @ColumnInfo(name = "balance_excluded", defaultValue = "0")
-    val balanceExcluded: Boolean = false
+    val balanceExcluded: Boolean = false,
+    // Id of the credit card this expense was paid with. Null means cash or bank.
+    @ColumnInfo(name = "card_id")
+    val cardId: String? = null
 )

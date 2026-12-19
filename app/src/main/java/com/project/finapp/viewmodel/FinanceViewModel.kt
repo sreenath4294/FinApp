@@ -9,6 +9,7 @@ import com.project.finapp.data.AppDataRepository
 import com.project.finapp.data.AppState
 import com.project.finapp.data.TransactionRepository
 import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.LoanAdvance
@@ -120,8 +121,6 @@ class FinanceViewModel(
         replaceLoan(syncLoan(current.copy(paidCount = current.paidCount + 1)))
     }
 
-    // Records an advance payment against a loan. The entry's date decides when it hits the
-    // balance; the loan's outstanding changes once the advance's month arrives.
     fun addLoanAdvance(loan: Loan, tx: Transaction) = viewModelScope.launch {
         val current = appState.value.loans.firstOrNull { it.id == loan.id } ?: return@launch
         val day = tx.date.toLocalDate()
@@ -133,15 +132,12 @@ class FinanceViewModel(
         replaceLoan(syncLoan(current.copy(advances = current.advances + adv)))
     }
 
-    // Stops future EMIs. EMIs and advances already recorded stay in Transactions as history.
     fun deleteLoan(id: String) = viewModelScope.launch {
         val loan = appState.value.loans.firstOrNull { it.id == id }
         loan?.seriesTxId?.let { transactions.deleteIds(listOf(it)) }
         appData.saveLoans(appState.value.loans.filterNot { it.id == id })
     }
 
-    // Rebuilds the loan's entries: the recurring EMI, paid EMIs, and advances.
-    // Advance entries removed from the loan are deleted, and edited ones are updated.
     private suspend fun syncLoan(loan: Loan): Loan {
         val today = LocalDate.now()
         val previous = appState.value.loans.firstOrNull { it.id == loan.id }
@@ -174,6 +170,22 @@ class FinanceViewModel(
 
     private suspend fun replaceLoan(loan: Loan) {
         appData.saveLoans(appState.value.loans.map { if (it.id == loan.id) loan else it })
+    }
+
+    // ----- Credit cards -----
+
+    fun addCard(card: CreditCard) = viewModelScope.launch {
+        appData.saveCards(appState.value.cards + card)
+    }
+
+    fun updateCard(card: CreditCard) = viewModelScope.launch {
+        appData.saveCards(appState.value.cards.map { if (it.id == card.id) card else it })
+    }
+
+    // Expenses already tagged with the card stay in Transactions, untagged
+    fun deleteCard(id: String) = viewModelScope.launch {
+        txs.value.filter { it.cardId == id }.forEach { transactions.update(it.copy(cardId = null)) }
+        appData.saveCards(appState.value.cards.filterNot { it.id == id })
     }
 
     // ----- Transaction types -----
