@@ -16,7 +16,8 @@ enum class HomeSection(val key: String, val label: String) {
     NET_WORTH("net_worth", "Net worth"),
     FORECAST("forecast", "Forecast"),
     LOANS("loans", "Loans & EMIs"),
-    CARDS("cards", "Credit cards")
+    CARDS("cards", "Credit cards"),
+    ACCOUNTS("accounts", "Bank accounts"),
 }
 
 // Light, dark, or follow the phone

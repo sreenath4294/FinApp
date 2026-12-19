@@ -35,3 +35,10 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("ALTER TABLE `transactions` ADD COLUMN `card_id` TEXT")
     }
 }
+
+// Version 6 -> 7: adds the bank account tag on transactions. Existing entries stay untagged.
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `transactions` ADD COLUMN `account_id` TEXT")
+    }
+}

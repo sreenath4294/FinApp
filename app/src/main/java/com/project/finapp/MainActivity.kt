@@ -18,6 +18,8 @@ import com.project.finapp.data.local.MIGRATION_1_2
 import com.project.finapp.data.local.MIGRATION_2_3
 import com.project.finapp.data.local.MIGRATION_3_4
 import com.project.finapp.data.local.MIGRATION_4_5
+import com.project.finapp.data.local.MIGRATION_5_6
+import com.project.finapp.data.local.MIGRATION_6_7
 import com.project.finapp.security.DbKeyManager
 import com.project.finapp.ui.common.LocalCurrency
 import com.project.finapp.ui.screens.AppRoot
@@ -29,8 +31,7 @@ class MainActivity : FragmentActivity() {
 
     private val db by lazy {
         Room.databaseBuilder(applicationContext, AppDatabase::class.java, "finance.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-            .openHelperFactory(
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)            .openHelperFactory(
                 net.zetetic.database.sqlcipher.SupportOpenHelperFactory(
                     DbKeyManager.getPassphrase(applicationContext)
                 )

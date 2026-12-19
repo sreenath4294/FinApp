@@ -28,7 +28,10 @@ data class Transaction(
     // True for entries that don't affect the balance, such as EMIs paid before tracking started
     @ColumnInfo(name = "balance_excluded", defaultValue = "0")
     val balanceExcluded: Boolean = false,
-    // Id of the credit card this expense was paid with. Null means cash or bank.
+    // Credit card this expense was paid with, or the card being paid for a card payment
     @ColumnInfo(name = "card_id")
-    val cardId: String? = null
+    val cardId: String? = null,
+    // Bank account this entry is tagged to. Null means cash or other.
+    @ColumnInfo(name = "account_id")
+    val accountId: String? = null
 )

@@ -132,6 +132,7 @@ fun ScheduledScreen(vm: FinanceViewModel, onBack: () -> Unit) {
             types = state.types,
             categories = state.categories,
             cards = state.cards,
+            accounts = state.accounts,
             vm = vm,
             onClose = { editingId = null }
         )

@@ -1,5 +1,6 @@
 package com.project.finapp.data
 
+import android.accounts.AccountManager.KEY_ACCOUNTS
 import com.project.finapp.config.DEFAULT_CATEGORIES
 import com.project.finapp.config.DEFAULT_CURRENCY
 import com.project.finapp.config.DEFAULT_FORECAST_PERIOD
@@ -8,6 +9,7 @@ import com.project.finapp.config.ThemeMode
 import com.project.finapp.data.local.KeyValue
 import com.project.finapp.data.local.KeyValueDao
 import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.BankAccount
 import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Loan
@@ -30,6 +32,7 @@ data class AppState(
     val appLockEnabled: Boolean = false,
     val loans: List<Loan> = emptyList(),
     val cards: List<CreditCard> = emptyList(),
+    val accounts: List<BankAccount> = emptyList(),
     val homeSections: Set<HomeSection> = HomeSection.entries.toSet(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
@@ -50,11 +53,11 @@ class AppDataRepository(private val dao: KeyValueDao) {
             forecastPeriodKey = map[KEY_FORECAST_PERIOD]
                 ?: map[KEY_FORECAST_DAYS]
                 ?: DEFAULT_FORECAST_PERIOD,
-            types = map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS,
-            categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
+            types = withMissingDefaults(map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS),            categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
             appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false,
             loans = map[KEY_LOANS]?.let { decodeLoans(it) } ?: emptyList(),
             cards = map[KEY_CARDS]?.let { decodeCards(it) } ?: emptyList(),
+            accounts = map[KEY_ACCOUNTS]?.let { decodeAccounts(it) } ?: emptyList(),
             homeSections = HomeSection.entries.filter { section ->
                 map[SECTION_PREFIX + section.key]?.toBooleanStrictOrNull() ?: true
             }.toSet(),
@@ -84,6 +87,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
 
     suspend fun saveCards(cards: List<CreditCard>) = put(KEY_CARDS, encodeCards(cards))
 
+    suspend fun saveAccounts(accounts: List<BankAccount>) = put(KEY_ACCOUNTS, encodeAccounts(accounts))
     suspend fun saveHomeSection(section: HomeSection, shown: Boolean) =
         put(SECTION_PREFIX + section.key, shown.toString())
 
@@ -258,6 +262,36 @@ class AppDataRepository(private val dao: KeyValueDao) {
         }
     }
 
+    private fun withMissingDefaults(saved: List<TransactionType>): List<TransactionType> =
+        saved + TransactionType.DEFAULTS.filter { d -> saved.none { it.id == d.id } }
+
+    private fun encodeAccounts(accounts: List<BankAccount>): String {
+        val arr = JSONArray()
+        accounts.forEach { a ->
+            arr.put(
+                JSONObject()
+                    .put("id", a.id)
+                    .put("name", a.name)
+                    .put("opening", a.openingBalance)
+                    .put("asOf", a.openingAsOfEpochDay)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeAccounts(json: String): List<BankAccount> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            BankAccount(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                openingBalance = o.getDouble("opening"),
+                openingAsOfEpochDay = o.getLong("asOf")
+            )
+        }
+    }
+
     private companion object {
         const val KEY_NAME = "profile_name"
         const val KEY_GENDER = "profile_gender"
@@ -270,6 +304,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_APP_LOCK = "app_lock_enabled"
         const val KEY_LOANS = "loans"
         const val KEY_CARDS = "credit_cards"
+        const val KEY_ACCOUNTS = "bank_accounts"
         const val KEY_THEME = "theme_mode"
         const val SECTION_PREFIX = "home_section_"
     }

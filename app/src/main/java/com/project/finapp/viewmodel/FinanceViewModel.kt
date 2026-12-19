@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
+import com.project.finapp.data.model.BankAccount
 
 class FinanceViewModel(
     private val transactions: TransactionRepository,
@@ -170,6 +171,24 @@ class FinanceViewModel(
 
     private suspend fun replaceLoan(loan: Loan) {
         appData.saveLoans(appState.value.loans.map { if (it.id == loan.id) loan else it })
+    }
+
+    // ----- Bank accounts -----
+
+    fun addAccount(a: BankAccount) = viewModelScope.launch {
+        appData.saveAccounts(appState.value.accounts + a)
+    }
+
+    fun updateAccount(a: BankAccount) = viewModelScope.launch {
+        appData.saveAccounts(appState.value.accounts.map { if (it.id == a.id) a else it })
+    }
+
+    // Entries tagged to the account stay in Transactions, shown as Cash / other
+    fun deleteAccount(id: String) = viewModelScope.launch {
+        txs.value.filter { it.accountId == id }.forEach {
+            transactions.update(it.copy(accountId = null))
+        }
+        appData.saveAccounts(appState.value.accounts.filterNot { it.id == id })
     }
 
     // ----- Credit cards -----

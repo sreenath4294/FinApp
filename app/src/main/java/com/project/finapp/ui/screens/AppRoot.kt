@@ -32,6 +32,7 @@ sealed class Route {
     data object Types : Route()
     data object Loans : Route()
     data object Cards : Route()
+    data object Accounts : Route()
 }
 
 @Composable
@@ -76,7 +77,8 @@ fun AppRoot(vm: FinanceViewModel) {
                         onOpenTransactions = { route = Route.Transactions },
                         onOpenScheduled = { route = Route.Scheduled },
                         onOpenLoans = { route = Route.Loans },
-                        onOpenCards = { route = Route.Cards }
+                        onOpenCards = { route = Route.Cards },
+                        onOpenAccounts = { route = Route.Accounts }
                     )
 
                     Route.Transactions -> TransactionsScreen(
@@ -95,6 +97,11 @@ fun AppRoot(vm: FinanceViewModel) {
                     )
 
                     Route.Cards -> CreditCardsScreen(
+                        vm = vm,
+                        onBack = { route = Route.Home }
+                    )
+
+                    Route.Accounts -> AccountsScreen(
                         vm = vm,
                         onBack = { route = Route.Home }
                     )

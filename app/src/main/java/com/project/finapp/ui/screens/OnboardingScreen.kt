@@ -155,7 +155,7 @@ private fun CategoriesStep(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            TransactionType.DEFAULTS.forEach { type ->
+            TransactionType.DEFAULTS.filter { it.id != TransactionType.CARD_PAYMENT }.forEach { type ->
                 Text(
                     type.name,
                     style = MaterialTheme.typography.titleMedium,
