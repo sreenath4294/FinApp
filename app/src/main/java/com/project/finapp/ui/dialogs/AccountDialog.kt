@@ -2,6 +2,8 @@ package com.project.finapp.ui.dialogs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -9,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -24,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.project.finapp.data.model.AccountKind
 import com.project.finapp.data.model.BankAccount
 import com.project.finapp.ui.common.LocalCurrency
 import java.time.Instant
@@ -34,7 +38,10 @@ import java.util.UUID
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun Double.plainText(): String =
+    if (this % 1.0 == 0.0) toLong().toString() else toString()
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AccountDialog(
     initial: BankAccount? = null,
@@ -42,40 +49,57 @@ fun AccountDialog(
     onSave: (BankAccount) -> Unit
 ) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
-    var opening by remember {
-        mutableStateOf(
-            initial?.openingBalance?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
-                ?: "0"
-        )
+    var kind by remember { mutableStateOf(initial?.kind ?: AccountKind.BANK) }
+    var balance by remember { mutableStateOf(initial?.openingBalance?.plainText() ?: "0") }
+    var asOf by remember {
+        mutableStateOf(initial?.openingAsOfEpochDay ?: LocalDate.now().toEpochDay())
     }
-    var asOf by remember { mutableStateOf(initial?.openingAsOfEpochDay ?: LocalDate.now().toEpochDay()) }
     var showPicker by remember { mutableStateOf(false) }
 
-    val openVal = opening.toDoubleOrNull()
-    val valid = name.isNotBlank() && openVal != null
+    val balanceVal = balance.toDoubleOrNull()
+    val valid = name.isNotBlank() && balanceVal != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         title = {
             Text(
-                if (initial == null) "New bank account" else "Edit bank account",
+                if (initial == null) "New account" else "Edit account",
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Type",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccountKind.entries.forEach { k ->
+                        FilterChip(
+                            selected = kind == k,
+                            onClick = { kind = k },
+                            label = { Text(k.label) }
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Account name (e.g. HDFC Savings)") },
+                    label = {
+                        Text(
+                            if (kind == AccountKind.CASH) "Name (e.g. Cash in hand)"
+                            else "Account name (e.g. HDFC Savings)"
+                        )
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = opening,
-                    onValueChange = { opening = it },
-                    label = { Text("Balance") },
+                    value = balance,
+                    onValueChange = { balance = it },
+                    label = { Text("Balance on the date below") },
                     prefix = { Text(LocalCurrency.current) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -90,7 +114,7 @@ fun AccountDialog(
                     Text(LocalDate.ofEpochDay(asOf).format(DATE_FMT))
                 }
                 Text(
-                    "Entries tagged to this account after this date change its balance.",
+                    "Entries linked to this account after this date change its balance.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -104,7 +128,8 @@ fun AccountDialog(
                         BankAccount(
                             id = initial?.id ?: UUID.randomUUID().toString(),
                             name = name.trim(),
-                            openingBalance = openVal ?: return@TextButton,
+                            kind = kind,
+                            openingBalance = balanceVal ?: return@TextButton,
                             openingAsOfEpochDay = asOf
                         )
                     )

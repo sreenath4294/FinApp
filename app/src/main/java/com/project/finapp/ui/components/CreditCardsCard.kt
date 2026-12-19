@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.domain.cardSummary
-import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.money
+import com.project.finapp.ui.theme.RED
 import java.time.LocalDate
 
 @Composable
@@ -22,8 +22,7 @@ fun CreditCardsCard(cards: List<CreditCard>, txs: List<Transaction>, onClick: ()
     val today = LocalDate.now()
     val summaries = cards.map { it.cardSummary(txs, today) }
     val totalOutstanding = summaries.sumOf { it.outstanding }
-    val totalLimit = cards.sumOf { it.creditLimit }
-    val nextIdx = cards.indices.minByOrNull { summaries[it].nextDue }
+    val totalAvailable = summaries.sumOf { it.available }
 
     Card(
         onClick = onClick,
@@ -53,34 +52,35 @@ fun CreditCardsCard(cards: List<CreditCard>, txs: List<Transaction>, onClick: ()
                 )
             } else {
                 Row(Modifier.fillMaxWidth()) {
-                    CardStat("Outstanding", money(totalOutstanding), Modifier.weight(1f))
-                    CardStat("Total limit", money(totalLimit), Modifier.weight(1f))
-                }
-                nextIdx?.let { idx ->
-                    Text(
-                        "Next due: ${cards[idx].name} · ${summaries[idx].nextDue.format(DAY_MONTH)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Total outstanding",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            money(totalOutstanding),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = RED,
+                            maxLines = 1
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Total available",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            money(totalAvailable),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CardStat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
     }
 }

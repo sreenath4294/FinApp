@@ -31,27 +31,27 @@ data class Forecast(
     val title: String,
     val periodStart: LocalDate,
     val periodEnd: LocalDate,
-    // Scheduled occurrences inside the selected period
     val upcoming: List<UpcomingItem>,
     val expectedIncome: Double,
     val committedOutflows: Double,
     val projectedVariableSpend: Double,
-    // Days between today and the period start, and their net effect on the balance
     val bridgeDays: Long,
     val bridgeNet: Double,
-    // Balance at the end of the period
     val projectedBalance: Double,
     val incomeSection: List<CategoryTotal>,
     val fixedSection: List<CategoryTotal>,
     val anticipatedSection: List<CategoryTotal>,
-    val anticipatedBasis: String
+    val anticipatedBasis: String,
+    // Credit card bills still to be paid, deducted from the projected balance
+    val cardDues: Double = 0.0
 )
 
 private const val FALLBACK_COLOR = 0xFF757575L
+private const val LOOKBACK_DAYS = 90L
 
 // Month uses the last 3 months of spending; every other period uses the last 90 days
 private fun lookbackStart(period: ForecastPeriod, today: LocalDate): LocalDate =
-    if (period == ForecastPeriod.MONTH) today.minusMonths(3) else today.minusDays(90)
+    if (period == ForecastPeriod.MONTH) today.minusMonths(3) else today.minusDays(LOOKBACK_DAYS)
 
 private fun lookbackLabel(period: ForecastPeriod): String =
     if (period == ForecastPeriod.MONTH) "last 3 months" else "last 90 days"
@@ -61,6 +61,7 @@ fun forecast(
     types: List<TransactionType>,
     period: ForecastPeriod,
     available: Double,
+    cardDues: Double = 0.0,
     today: LocalDate = LocalDate.now()
 ): Forecast {
     val range = period.range(today)
@@ -79,13 +80,13 @@ fun forecast(
     val inPeriod = scheduled.filter { !it.date.isBefore(range.start) }.sortedBy { it.date }
     val beforePeriod = scheduled.filter { it.date.isBefore(range.start) }
 
-    // Days between today and the period start. Null when the period starts tomorrow.
     val bridgeRange = if (range.start.isAfter(today.plusDays(1))) {
         DateRange(today.plusDays(1), range.start.minusDays(1))
     } else {
         null
     }
 
+    // Loan EMI and advance entries are excluded so they aren't estimated as everyday spending
     val past = txs.filter {
         it.type == TransactionType.EXPENSE &&
                 it.frequency == Frequency.NONE &&
@@ -96,13 +97,11 @@ fun forecast(
     val lookStart = lookbackStart(period, today)
     val lookLabel = lookbackLabel(period)
 
-    // Period figures
     val periodIncome = inPeriod.filter { it.direction == Direction.IN }.sumOf { it.amount }
     val periodFixed = inPeriod.filter { it.direction == Direction.OUT }.sumOf { it.amount }
     val periodSpend = anticipatedSpend(past, range, today, lookStart, lookLabel, expenseColor)
     val periodSpendTotal = periodSpend.items.sumOf { it.amount }
 
-    // Days before the period start
     val bridgeIncome = beforePeriod.filter { it.direction == Direction.IN }.sumOf { it.amount }
     val bridgeFixed = beforePeriod.filter { it.direction == Direction.OUT }.sumOf { it.amount }
     val bridgeSpend = bridgeRange
@@ -114,7 +113,8 @@ fun forecast(
     val bridgeDays = bridgeRange?.let { ChronoUnit.DAYS.between(it.start, it.end) + 1 } ?: 0L
     val bridgeNet = bridgeIncome - bridgeFixed - bridgeSpend
 
-    val projectedBalance = available + periodIncome - periodFixed - periodSpendTotal + bridgeNet
+    val projectedBalance =
+        available + periodIncome - periodFixed - periodSpendTotal + bridgeNet - cardDues
 
     return Forecast(
         title = period.title(range),
@@ -130,7 +130,8 @@ fun forecast(
         incomeSection = groupTotals(inPeriod.filter { it.direction == Direction.IN }, typesById),
         fixedSection = groupTotals(inPeriod.filter { it.direction == Direction.OUT }, typesById),
         anticipatedSection = periodSpend.items,
-        anticipatedBasis = periodSpend.basis
+        anticipatedBasis = periodSpend.basis,
+        cardDues = cardDues
     )
 }
 
@@ -152,8 +153,8 @@ private fun groupTotals(
 private data class Anticipated(val items: List<CategoryTotal>, val basis: String)
 
 // Estimates spending for one window of dates, per category.
-// The daily pace comes from the look-back period (90 days, or 3 months for Month).
-// Last year's same window is averaged in only for categories that had entries there.
+// The daily pace comes from the look-back period. Last year's same window is averaged in
+// only for categories that had entries there.
 private fun anticipatedSpend(
     past: List<Transaction>,
     window: DateRange,
@@ -198,12 +199,7 @@ private fun anticipatedSpend(
         } else {
             (pattern + lastYearEntries.sumOf { it.amount }) / 2
         }
-        CategoryTotal(
-            name = cat,
-            amount = amount,
-            colorArgb = color,
-            count = list.size
-        )
+        CategoryTotal(name = cat, amount = amount, colorArgb = color, count = list.size)
     }
         .filter { it.amount > 0.0 }
         .sortedByDescending { it.amount }

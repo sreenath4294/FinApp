@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,15 +25,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.project.finapp.data.model.TransactionType
+import com.project.finapp.data.model.BankAccount
 import com.project.finapp.domain.Summary
-import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.money
 import com.project.finapp.ui.theme.HEADER_GRADIENT
+import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BalanceHeader(s: Summary, types: List<TransactionType>, onClick: () -> Unit) {
+fun BalanceHeader(s: Summary, accounts: List<BankAccount>, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -66,16 +64,17 @@ fun BalanceHeader(s: Summary, types: List<TransactionType>, onClick: () -> Unit)
                 fontWeight = FontWeight.Bold
             )
 
-            val shown = types.filter { (s.totalsByType[it.id] ?: 0.0) > 0.0 }
-            if (shown.isNotEmpty()) {
+            val hasUnassigned = abs(s.unassigned) > 0.005
+            if (accounts.isNotEmpty() || hasUnassigned) {
                 Spacer(Modifier.height(20.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    shown.forEach { t ->
-                        TypePill(t.name, s.totalsByType[t.id] ?: 0.0, t.accent())
+                    accounts.forEach { acc ->
+                        AccountPill(acc.name, s.accountBalances[acc.id] ?: 0.0)
                     }
+                    if (hasUnassigned) AccountPill("Other", s.unassigned)
                 }
             }
         }
@@ -83,19 +82,15 @@ fun BalanceHeader(s: Summary, types: List<TransactionType>, onClick: () -> Unit)
 }
 
 @Composable
-private fun TypePill(name: String, value: Double, accent: Color) {
+private fun AccountPill(name: String, value: Double) {
     Column(Modifier.width(132.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                name,
-                color = Color.White.copy(alpha = 0.75f),
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            name,
+            color = Color.White.copy(alpha = 0.75f),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         Text(
             money(value),
             color = Color.White,

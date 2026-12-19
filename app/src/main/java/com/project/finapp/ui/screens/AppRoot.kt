@@ -26,13 +26,12 @@ sealed class Route {
     data object Balance : Route()
     data object NetWorth : Route()
     data object Forecast : Route()
+    data object Loans : Route()
+    data object Cards : Route()
     data object Profile : Route()
     data object Settings : Route()
     data object Categories : Route()
     data object Types : Route()
-    data object Loans : Route()
-    data object Cards : Route()
-    data object Accounts : Route()
 }
 
 @Composable
@@ -77,8 +76,7 @@ fun AppRoot(vm: FinanceViewModel) {
                         onOpenTransactions = { route = Route.Transactions },
                         onOpenScheduled = { route = Route.Scheduled },
                         onOpenLoans = { route = Route.Loans },
-                        onOpenCards = { route = Route.Cards },
-                        onOpenAccounts = { route = Route.Accounts }
+                        onOpenCards = { route = Route.Cards }
                     )
 
                     Route.Transactions -> TransactionsScreen(
@@ -91,34 +89,27 @@ fun AppRoot(vm: FinanceViewModel) {
                         onBack = { route = Route.Home }
                     )
 
+                    Route.Balance -> BalanceScreen(
+                        vm = vm,
+                        onBack = { route = Route.Home }
+                    )
+
+                    Route.NetWorth -> NetWorthScreen(
+                        vm = vm,
+                        onBack = { route = Route.Home }
+                    )
+
+                    Route.Forecast -> ForecastScreen(
+                        vm = vm,
+                        onBack = { route = Route.Home }
+                    )
+
                     Route.Loans -> LoansScreen(
                         vm = vm,
                         onBack = { route = Route.Home }
                     )
 
                     Route.Cards -> CreditCardsScreen(
-                        vm = vm,
-                        onBack = { route = Route.Home }
-                    )
-
-                    Route.Accounts -> AccountsScreen(
-                        vm = vm,
-                        onBack = { route = Route.Home }
-                    )
-
-                    Route.Balance -> BalanceScreen(
-                        txs = txs,
-                        state = state,
-                        onBack = { route = Route.Home }
-                    )
-
-                    Route.NetWorth -> NetWorthScreen(
-                        txs = txs,
-                        state = state,
-                        onBack = { route = Route.Home }
-                    )
-
-                    Route.Forecast -> ForecastScreen(
                         vm = vm,
                         onBack = { route = Route.Home }
                     )
@@ -135,7 +126,8 @@ fun AppRoot(vm: FinanceViewModel) {
                         onForecastPeriod = { vm.setForecastPeriod(it) },
                         onToggleAppLock = { vm.setAppLock(it) },
                         onHomeSection = { section, shown -> vm.setHomeSection(section, shown) },
-                        onThemeMode = { vm.setThemeMode(it) }
+                        onThemeMode = { vm.setThemeMode(it) },
+                        onIncludeLiabilities = { vm.setIncludeLiabilities(it) }
                     )
 
                     Route.Categories -> CategoriesScreen(

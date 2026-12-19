@@ -29,7 +29,8 @@ fun SettingsScreen(
     onForecastPeriod: (ForecastPeriod) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onHomeSection: (HomeSection, Boolean) -> Unit,
-    onThemeMode: (ThemeMode) -> Unit
+    onThemeMode: (ThemeMode) -> Unit,
+    onIncludeLiabilities: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as FragmentActivity
@@ -80,6 +81,27 @@ fun SettingsScreen(
             onToggle = { changeAppLock(it) }
         )
         AppearanceCard(mode = state.themeMode, onMode = onThemeMode)
+
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Include liabilities in net worth",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Subtracts credit card dues and outstanding loans.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = state.includeLiabilities,
+                    onCheckedChange = onIncludeLiabilities
+                )
+            }
+        }
 
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

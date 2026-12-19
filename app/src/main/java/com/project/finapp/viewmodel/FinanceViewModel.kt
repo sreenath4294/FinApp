@@ -16,6 +16,8 @@ import com.project.finapp.data.model.LoanAdvance
 import com.project.finapp.data.model.Profile
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
+import com.project.finapp.data.model.BankAccount
+import com.project.finapp.data.model.Asset
 import com.project.finapp.domain.ForecastPeriod
 import com.project.finapp.domain.advanceEntry
 import com.project.finapp.domain.isClosed
@@ -31,7 +33,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
-import com.project.finapp.data.model.BankAccount
 
 class FinanceViewModel(
     private val transactions: TransactionRepository,
@@ -232,6 +233,24 @@ class FinanceViewModel(
         val current = appState.value
         appData.saveTypes(current.types.filterNot { it.id == id })
         appData.saveCategories(current.categories.filterNot { it.typeId == id })
+    }
+
+    // ----- Assets and net worth -----
+
+    fun addAsset(a: Asset) = viewModelScope.launch {
+        appData.saveAssets(appState.value.assets + a)
+    }
+
+    fun updateAsset(a: Asset) = viewModelScope.launch {
+        appData.saveAssets(appState.value.assets.map { if (it.id == a.id) a else it })
+    }
+
+    fun deleteAsset(id: String) = viewModelScope.launch {
+        appData.saveAssets(appState.value.assets.filterNot { it.id == id })
+    }
+
+    fun setIncludeLiabilities(include: Boolean) = viewModelScope.launch {
+        appData.saveIncludeLiabilities(include)
     }
 
     // ----- Categories -----

@@ -99,6 +99,8 @@ fun ForecastCard(
             LabeledRow("Fixed expenses", money(f.committedOutflows))
             LabeledRow("Anticipated expenses", money(f.projectedVariableSpend))
 
+            if (f.cardDues > 0) LabeledRow("Card dues", money(f.cardDues))
+
             if (onClick != null) {
                 Text(
                     "Tap for details ›",

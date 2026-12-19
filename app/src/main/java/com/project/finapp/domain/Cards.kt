@@ -28,7 +28,7 @@ fun CreditCard.nextDueDate(today: LocalDate = LocalDate.now()): LocalDate {
     return if (!current.isBefore(today)) current else dueFor(nextStatement(today))
 }
 
-// Sum of card transactions of one type between two dates
+// Sum of this card's transactions of one type, from `from` through `to` (both inclusive)
 private fun CreditCard.sumFor(
     txs: List<Transaction>,
     from: LocalDate,
@@ -49,12 +49,12 @@ data class CardSummary(
     val nextDue: LocalDate
 )
 
-// Outstanding = balance entered + card spending − bill payments, both counted after the entered date.
-// Available = limit − outstanding.
+// Outstanding = balance entered + card spending − bill payments, counted from the
+// as-of date (inclusive) up to today. Available = limit − outstanding.
 fun CreditCard.cardSummary(txs: List<Transaction>, today: LocalDate = LocalDate.now()): CardSummary {
     val asOf = LocalDate.ofEpochDay(outstandingAsOfEpochDay)
-    val spent = sumFor(txs, asOf.plusDays(1), today, TransactionType.EXPENSE)
-    val paid = sumFor(txs, asOf.plusDays(1), today, TransactionType.CARD_PAYMENT)
+    val spent = sumFor(txs, asOf, today, TransactionType.EXPENSE)
+    val paid = sumFor(txs, asOf, today, TransactionType.CARD_PAYMENT)
     val outstandingNow = (outstandingAmount + spent - paid).coerceAtLeast(0.0)
     val cycleSpent = sumFor(txs, lastStatement(today).plusDays(1), today, TransactionType.EXPENSE)
     val utilization = if (creditLimit > 0) {
@@ -71,3 +71,7 @@ fun CreditCard.cardSummary(txs: List<Transaction>, today: LocalDate = LocalDate.
         nextDue = nextDueDate(today)
     )
 }
+
+// Total outstanding across all cards, a bill still to be paid
+fun List<CreditCard>.totalOutstanding(txs: List<Transaction>, today: LocalDate = LocalDate.now()): Double =
+    sumOf { it.cardSummary(txs, today).outstanding }
