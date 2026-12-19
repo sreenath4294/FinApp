@@ -26,10 +26,12 @@ import com.project.finapp.domain.occurrenceFor
 import com.project.finapp.domain.occurrencesBetween
 import com.project.finapp.domain.scheduledUpcoming
 import com.project.finapp.domain.summarize
+import com.project.finapp.domain.totalOutstanding
 import com.project.finapp.ui.common.DAY_MONTH
 import com.project.finapp.ui.common.accent
 import com.project.finapp.ui.common.money
 import com.project.finapp.ui.components.BalanceHeader
+import com.project.finapp.ui.components.CreditCardsCard
 import com.project.finapp.ui.components.ForecastCard
 import com.project.finapp.ui.components.LoansCard
 import com.project.finapp.ui.components.NetWorthCard
@@ -37,13 +39,11 @@ import com.project.finapp.ui.components.RowActionsMenu
 import com.project.finapp.ui.components.SortToggle
 import com.project.finapp.ui.components.SwipeToDeleteRow
 import com.project.finapp.ui.components.UpcomingRow
-import com.project.finapp.ui.components.AccountsCard
 import com.project.finapp.ui.dialogs.AddTransactionDialog
 import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
 import com.project.finapp.ui.dialogs.EditEntryRouter
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.LocalDate
-import com.project.finapp.ui.components.CreditCardsCard
 
 @Composable
 fun HomeScreen(
@@ -54,8 +54,7 @@ fun HomeScreen(
     onOpenTransactions: () -> Unit,
     onOpenScheduled: () -> Unit,
     onOpenLoans: () -> Unit,
-    onOpenCards: () -> Unit,
-    onOpenAccounts: () -> Unit
+    onOpenCards: () -> Unit
 ) {
     val txs by vm.txs.collectAsState()
     val state by vm.appState.collectAsState()
@@ -63,15 +62,20 @@ fun HomeScreen(
     var showAdd by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
-    // true = newest first (default), false = oldest first. Applies to Recent transactions.
+    // true = newest first (default). Applies to Recent transactions.
     var recentDescending by rememberSaveable { mutableStateOf(true) }
 
     val typesById = remember(state.types) { state.types.associateBy { it.id } }
-    val summary = remember(txs, state.types) { summarize(txs, state.types) }
-    val nw = remember(summary, state.types) { netWorth(summary, state.types) }
+    val summary = remember(txs, state.types, state.accounts) {
+        summarize(txs, state.types, state.accounts)
+    }
+    val cardDues = remember(txs, state.cards) { state.cards.totalOutstanding(txs) }
+    val nw = remember(summary, state.types, state.assets, state.cards, state.loans, txs, state.includeLiabilities) {
+        netWorth(summary, state.types, state.assets, state.cards, state.loans, txs, state.includeLiabilities)
+    }
     val period = ForecastPeriod.fromKey(state.forecastPeriodKey)
-    val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available) {
-        forecast(txs, state.types, period, summary.available)
+    val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available, cardDues) {
+        forecast(txs, state.types, period, summary.available, cardDues)
     }
     val recent = remember(txs, recentDescending) {
         val latest = occurrencesBetween(txs, LocalDate.MIN, LocalDate.now())
@@ -106,8 +110,7 @@ fun HomeScreen(
                 )
             }
 
-            // Always shown
-            item { BalanceHeader(summary, state.types, onClick = onOpenBalance) }
+            item { BalanceHeader(summary, state.accounts, onClick = onOpenBalance) }
 
             if (HomeSection.NET_WORTH in shown) {
                 item { NetWorthCard(total = nw.total, onClick = onOpenNetWorth) }
@@ -120,16 +123,6 @@ fun HomeScreen(
             }
             if (HomeSection.CARDS in shown) {
                 item { CreditCardsCard(cards = state.cards, txs = txs, onClick = onOpenCards) }
-            }
-            if (HomeSection.ACCOUNTS in shown) {
-                item {
-                    AccountsCard(
-                        accounts = state.accounts,
-                        txs = txs,
-                        types = state.types,
-                        onClick = onOpenAccounts
-                    )
-                }
             }
 
             item { SectionHeader("Coming up", onClick = onOpenForecast) }
@@ -146,7 +139,6 @@ fun HomeScreen(
                 }
             }
 
-            // Always shown
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -195,6 +187,8 @@ fun HomeScreen(
             types = state.types,
             categories = state.categories,
             loans = state.loans,
+            cards = state.cards,
+            accounts = state.accounts,
             onAdvance = { loan, tx -> vm.addLoanAdvance(loan, tx) },
             onDismiss = { showAdd = false },
             onSave = { entry ->

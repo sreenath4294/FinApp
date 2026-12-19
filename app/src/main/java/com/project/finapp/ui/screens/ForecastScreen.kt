@@ -19,6 +19,7 @@ import com.project.finapp.domain.UpcomingItem
 import com.project.finapp.domain.forecast
 import com.project.finapp.domain.occurrenceFor
 import com.project.finapp.domain.summarize
+import com.project.finapp.domain.totalOutstanding
 import com.project.finapp.ui.common.DetailHeader
 import com.project.finapp.ui.common.SectionTitle
 import com.project.finapp.ui.common.money
@@ -46,9 +47,12 @@ fun ForecastScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     var descending by rememberSaveable { mutableStateOf(false) }
 
     val period = ForecastPeriod.fromKey(state.forecastPeriodKey)
-    val summary = remember(txs, state.types) { summarize(txs, state.types) }
-    val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available) {
-        forecast(txs, state.types, period, summary.available)
+    val summary = remember(txs, state.types, state.accounts) {
+        summarize(txs, state.types, state.accounts)
+    }
+    val cardDues = remember(txs, state.cards) { state.cards.totalOutstanding(txs) }
+    val fc = remember(txs, state.types, state.forecastPeriodKey, summary.available, cardDues) {
+        forecast(txs, state.types, period, summary.available, cardDues)
     }
     val incomeItems = remember(fc, descending) {
         fc.upcoming.filter { it.direction == Direction.IN }.let { if (descending) it.reversed() else it }

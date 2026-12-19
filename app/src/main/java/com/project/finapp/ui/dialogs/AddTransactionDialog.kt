@@ -69,7 +69,7 @@ fun AddTransactionDialog(
     val typeObj = types.firstOrNull { it.id == type }
     val isPayment = type == TransactionType.CARD_PAYMENT
     val isIn = typeObj?.direction == Direction.IN
-    val canUseCard = type == TransactionType.EXPENSE
+    val canUseCard = !isIn && !isPayment
     val hasSources = accounts.isNotEmpty() || (canUseCard && cards.isNotEmpty())
 
     val parsed = amount.toDoubleOrNull()

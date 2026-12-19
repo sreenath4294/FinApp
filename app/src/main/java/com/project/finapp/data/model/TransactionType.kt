@@ -17,13 +17,16 @@ data class TransactionType(
         const val INVESTMENT = "INVESTMENT"
         // Paying a credit card bill from an account. A transfer, not spending.
         const val CARD_PAYMENT = "CARD_PAYMENT"
+        // Buying an asset such as an FD, gold or property. Its value is tracked as an Asset.
+        const val ASSET = "ASSET"
 
         val DEFAULTS = listOf(
             TransactionType(INCOME, "Income", Direction.IN, 0xFF2E7D32L),
             TransactionType(EXPENSE, "Expense", Direction.OUT, 0xFFC62828L),
             TransactionType(SAVING, "Saving", Direction.OUT, 0xFF1565C0L, countsInNetWorth = true),
             TransactionType(INVESTMENT, "Investment", Direction.OUT, 0xFF6A1B9AL, countsInNetWorth = true),
-            TransactionType(CARD_PAYMENT, "Card payment", Direction.OUT, 0xFF455A64L)
+            TransactionType(CARD_PAYMENT, "Card payment", Direction.OUT, 0xFF455A64L),
+            TransactionType(ASSET, "Asset", Direction.OUT, 0xFF00695CL)
         )
 
         val PALETTE: List<Long> = listOf(

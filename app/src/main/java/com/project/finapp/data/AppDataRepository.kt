@@ -1,6 +1,5 @@
 package com.project.finapp.data
 
-import android.accounts.AccountManager.KEY_ACCOUNTS
 import com.project.finapp.config.DEFAULT_CATEGORIES
 import com.project.finapp.config.DEFAULT_CURRENCY
 import com.project.finapp.config.DEFAULT_FORECAST_PERIOD
@@ -8,8 +7,11 @@ import com.project.finapp.config.HomeSection
 import com.project.finapp.config.ThemeMode
 import com.project.finapp.data.local.KeyValue
 import com.project.finapp.data.local.KeyValueDao
-import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.AccountKind
+import com.project.finapp.data.model.Asset
+import com.project.finapp.data.model.AssetKind
 import com.project.finapp.data.model.BankAccount
+import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Loan
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.YearMonth
 
 data class AppState(
     val loaded: Boolean = false,
@@ -33,6 +37,8 @@ data class AppState(
     val loans: List<Loan> = emptyList(),
     val cards: List<CreditCard> = emptyList(),
     val accounts: List<BankAccount> = emptyList(),
+    val assets: List<Asset> = emptyList(),
+    val includeLiabilities: Boolean = true,
     val homeSections: Set<HomeSection> = HomeSection.entries.toSet(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
@@ -53,11 +59,15 @@ class AppDataRepository(private val dao: KeyValueDao) {
             forecastPeriodKey = map[KEY_FORECAST_PERIOD]
                 ?: map[KEY_FORECAST_DAYS]
                 ?: DEFAULT_FORECAST_PERIOD,
-            types = withMissingDefaults(map[KEY_TYPES]?.let { decodeTypes(it) } ?: TransactionType.DEFAULTS),            categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
+            types = map[KEY_TYPES]?.let { withMissingDefaults(decodeTypes(it)) }
+                ?: TransactionType.DEFAULTS,
+            categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
             appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false,
             loans = map[KEY_LOANS]?.let { decodeLoans(it) } ?: emptyList(),
             cards = map[KEY_CARDS]?.let { decodeCards(it) } ?: emptyList(),
             accounts = map[KEY_ACCOUNTS]?.let { decodeAccounts(it) } ?: emptyList(),
+            assets = map[KEY_ASSETS]?.let { decodeAssets(it) } ?: emptyList(),
+            includeLiabilities = map[KEY_INCLUDE_LIAB]?.toBooleanStrictOrNull() ?: true,
             homeSections = HomeSection.entries.filter { section ->
                 map[SECTION_PREFIX + section.key]?.toBooleanStrictOrNull() ?: true
             }.toSet(),
@@ -87,13 +97,24 @@ class AppDataRepository(private val dao: KeyValueDao) {
 
     suspend fun saveCards(cards: List<CreditCard>) = put(KEY_CARDS, encodeCards(cards))
 
-    suspend fun saveAccounts(accounts: List<BankAccount>) = put(KEY_ACCOUNTS, encodeAccounts(accounts))
+    suspend fun saveAccounts(accounts: List<BankAccount>) =
+        put(KEY_ACCOUNTS, encodeAccounts(accounts))
+
+    suspend fun saveAssets(assets: List<Asset>) = put(KEY_ASSETS, encodeAssets(assets))
+
+    suspend fun saveIncludeLiabilities(include: Boolean) =
+        put(KEY_INCLUDE_LIAB, include.toString())
+
     suspend fun saveHomeSection(section: HomeSection, shown: Boolean) =
         put(SECTION_PREFIX + section.key, shown.toString())
 
     suspend fun saveThemeMode(mode: ThemeMode) = put(KEY_THEME, mode.key)
 
     private suspend fun put(key: String, value: String) = dao.put(KeyValue(key, value))
+
+    // Adds any default types missing from saved data, such as Card payment or Asset
+    private fun withMissingDefaults(saved: List<TransactionType>): List<TransactionType> =
+        saved + TransactionType.DEFAULTS.filter { d -> saved.none { it.id == d.id } }
 
     private fun encodeTypes(types: List<TransactionType>): String {
         val arr = JSONArray()
@@ -179,6 +200,64 @@ class AppDataRepository(private val dao: KeyValueDao) {
         }
     }
 
+    private fun encodeAccounts(accounts: List<BankAccount>): String {
+        val arr = JSONArray()
+        accounts.forEach { a ->
+            arr.put(
+                JSONObject()
+                    .put("id", a.id)
+                    .put("name", a.name)
+                    .put("kind", a.kind.key)
+                    .put("opening", a.openingBalance)
+                    .put("asOf", a.openingAsOfEpochDay)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeAccounts(json: String): List<BankAccount> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            BankAccount(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                kind = AccountKind.fromKey(o.optString("kind", "bank")),
+                openingBalance = o.getDouble("opening"),
+                openingAsOfEpochDay = o.getLong("asOf")
+            )
+        }
+    }
+
+    private fun encodeAssets(assets: List<Asset>): String {
+        val arr = JSONArray()
+        assets.forEach { a ->
+            arr.put(
+                JSONObject()
+                    .put("id", a.id)
+                    .put("name", a.name)
+                    .put("kind", a.kind.key)
+                    .put("value", a.estimatedValue)
+                    .put("asOf", a.valuedOnEpochDay)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeAssets(json: String): List<Asset> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            Asset(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                kind = AssetKind.fromKey(o.optString("kind", "other")),
+                estimatedValue = o.getDouble("value"),
+                valuedOnEpochDay = o.getLong("asOf")
+            )
+        }
+    }
+
     private fun encodeLoans(loans: List<Loan>): String {
         val arr = JSONArray()
         loans.forEach { l ->
@@ -223,9 +302,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
         return List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
             val start = o.optString("start", "").ifBlank {
-                java.time.YearMonth.from(
-                    java.time.LocalDate.ofEpochDay(o.getLong("firstEpochDay"))
-                ).toString()
+                YearMonth.from(LocalDate.ofEpochDay(o.getLong("firstEpochDay"))).toString()
             }
             val missedArr = o.optJSONArray("missed")
             val advArr = o.optJSONArray("advances")
@@ -262,36 +339,6 @@ class AppDataRepository(private val dao: KeyValueDao) {
         }
     }
 
-    private fun withMissingDefaults(saved: List<TransactionType>): List<TransactionType> =
-        saved + TransactionType.DEFAULTS.filter { d -> saved.none { it.id == d.id } }
-
-    private fun encodeAccounts(accounts: List<BankAccount>): String {
-        val arr = JSONArray()
-        accounts.forEach { a ->
-            arr.put(
-                JSONObject()
-                    .put("id", a.id)
-                    .put("name", a.name)
-                    .put("opening", a.openingBalance)
-                    .put("asOf", a.openingAsOfEpochDay)
-            )
-        }
-        return arr.toString()
-    }
-
-    private fun decodeAccounts(json: String): List<BankAccount> {
-        val arr = JSONArray(json)
-        return List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            BankAccount(
-                id = o.getString("id"),
-                name = o.getString("name"),
-                openingBalance = o.getDouble("opening"),
-                openingAsOfEpochDay = o.getLong("asOf")
-            )
-        }
-    }
-
     private companion object {
         const val KEY_NAME = "profile_name"
         const val KEY_GENDER = "profile_gender"
@@ -305,6 +352,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_LOANS = "loans"
         const val KEY_CARDS = "credit_cards"
         const val KEY_ACCOUNTS = "bank_accounts"
+        const val KEY_ASSETS = "assets"
+        const val KEY_INCLUDE_LIAB = "networth_include_liabilities"
         const val KEY_THEME = "theme_mode"
         const val SECTION_PREFIX = "home_section_"
     }
