@@ -42,6 +42,7 @@ import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
 import com.project.finapp.ui.dialogs.EditEntryRouter
 import com.project.finapp.viewmodel.FinanceViewModel
 import java.time.LocalDate
+import com.project.finapp.ui.components.CreditCardsCard
 
 @Composable
 fun HomeScreen(
@@ -51,7 +52,8 @@ fun HomeScreen(
     onOpenForecast: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenScheduled: () -> Unit,
-    onOpenLoans: () -> Unit
+    onOpenLoans: () -> Unit,
+    onOpenCards: () -> Unit
 ) {
     val txs by vm.txs.collectAsState()
     val state by vm.appState.collectAsState()
@@ -113,6 +115,9 @@ fun HomeScreen(
             }
             if (HomeSection.LOANS in shown) {
                 item { LoansCard(loans = state.loans, onClick = onOpenLoans) }
+            }
+            if (HomeSection.CARDS in shown) {
+                item { CreditCardsCard(cards = state.cards, txs = txs, onClick = onOpenCards) }
             }
 
             item { SectionHeader("Coming up", onClick = onOpenForecast) }

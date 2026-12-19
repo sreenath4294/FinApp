@@ -202,6 +202,7 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
             loans = state.loans,
             types = state.types,
             categories = state.categories,
+            cards = state.cards,
             vm = vm,
             onClose = { editingId = null }
         )

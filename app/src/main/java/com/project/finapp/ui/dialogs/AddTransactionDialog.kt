@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Frequency
 import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.Transaction
@@ -28,7 +29,6 @@ import java.time.format.DateTimeFormatter
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 
-// Shows 100 instead of 100.0 when the amount has no decimals
 private fun Double.plainText(): String =
     if (this % 1.0 == 0.0) toLong().toString() else toString()
 
@@ -39,12 +39,12 @@ fun AddTransactionDialog(
     types: List<TransactionType>,
     categories: List<Category>,
     loans: List<Loan> = emptyList(),
+    cards: List<CreditCard> = emptyList(),
     onAdvance: ((Loan, Transaction) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (Transaction) -> Unit
 ) {
     val editing = initial != null
-    // Advance payments are only offered for new entries when there is a loan to apply them to
     val canAdvance = !editing && onAdvance != null && loans.isNotEmpty()
     val defaultType = if (types.any { it.id == TransactionType.EXPENSE }) {
         TransactionType.EXPENSE
@@ -58,6 +58,7 @@ fun AddTransactionDialog(
     var category by remember { mutableStateOf(initial?.category ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var date by remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
+    var cardId by remember { mutableStateOf(initial?.cardId) }
     var advanceOn by remember { mutableStateOf(false) }
     var advanceLoanId by remember { mutableStateOf<String?>(null) }
 
@@ -67,6 +68,7 @@ fun AddTransactionDialog(
     val suggestions = remember(type, categories) {
         categories.filter { it.typeId == type }.map { it.name }
     }
+    val showCards = !advanceOn && type == TransactionType.EXPENSE && cards.isNotEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -89,10 +91,7 @@ fun AddTransactionDialog(
                 if (canAdvance) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                "Loan advance payment",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
+                            Text("Loan advance payment", style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 "Records a prepayment against a loan. It reduces the loan's outstanding and your balance on this date. A future date is scheduled.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -180,6 +179,28 @@ fun AddTransactionDialog(
                     }
                 }
 
+                if (showCards) {
+                    Text(
+                        "Paid with",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = cardId == null,
+                            onClick = { cardId = null },
+                            label = { Text("Cash / bank") }
+                        )
+                        cards.forEach { c ->
+                            FilterChip(
+                                selected = cardId == c.id,
+                                onClick = { cardId = c.id },
+                                label = { Text(c.name) }
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -249,11 +270,11 @@ fun AddTransactionDialog(
                                 date = date,
                                 frequency = freq,
                                 nextDue = if (freq == Frequency.NONE) null else date,
-                                skippedDates = initial?.skippedDates ?: ""
+                                skippedDates = initial?.skippedDates ?: "",
+                                cardId = if (type == TransactionType.EXPENSE) cardId else null
                             )
                         )
                     }
-                    // Close the dialog after either save path
                     onDismiss()
                 }
             ) {
@@ -285,7 +306,6 @@ private fun DatePickerField(dateMillis: Long, onDateChange: (Long) -> Unit) {
     }
 
     if (showPicker) {
-        // The Material date picker works in UTC midnight, so convert both ways
         val initialUtc = dateMillis.toLocalDate()
             .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val state = rememberDatePickerState(initialSelectedDateMillis = initialUtc)

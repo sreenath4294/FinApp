@@ -2,14 +2,12 @@ package com.project.finapp.ui.dialogs
 
 import androidx.compose.runtime.Composable
 import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.Transaction
 import com.project.finapp.data.model.TransactionType
 import com.project.finapp.viewmodel.FinanceViewModel
 
-// Opens the right editor for a saved entry.
-// Entries that belong to a loan (its recurring EMI or a paid EMI) open the loan dialog.
-// Everything else opens the normal entry dialog.
 @Composable
 fun EditEntryRouter(
     txId: Long,
@@ -17,6 +15,7 @@ fun EditEntryRouter(
     loans: List<Loan>,
     types: List<TransactionType>,
     categories: List<Category>,
+    cards: List<CreditCard> = emptyList(),
     vm: FinanceViewModel,
     onClose: () -> Unit
 ) {
@@ -44,6 +43,7 @@ fun EditEntryRouter(
         initial = tx,
         types = types,
         categories = categories,
+        cards = cards,
         onDismiss = onClose,
         onSave = { entry ->
             vm.updateTransaction(entry)

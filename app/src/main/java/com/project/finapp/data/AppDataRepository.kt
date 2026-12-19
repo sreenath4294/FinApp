@@ -8,6 +8,7 @@ import com.project.finapp.config.ThemeMode
 import com.project.finapp.data.local.KeyValue
 import com.project.finapp.data.local.KeyValueDao
 import com.project.finapp.data.model.Category
+import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.LoanAdvance
@@ -28,6 +29,7 @@ data class AppState(
     val categories: List<Category> = DEFAULT_CATEGORIES,
     val appLockEnabled: Boolean = false,
     val loans: List<Loan> = emptyList(),
+    val cards: List<CreditCard> = emptyList(),
     val homeSections: Set<HomeSection> = HomeSection.entries.toSet(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
@@ -52,6 +54,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
             categories = map[KEY_CATEGORIES]?.let { decodeCategories(it) } ?: DEFAULT_CATEGORIES,
             appLockEnabled = map[KEY_APP_LOCK]?.toBooleanStrictOrNull() ?: false,
             loans = map[KEY_LOANS]?.let { decodeLoans(it) } ?: emptyList(),
+            cards = map[KEY_CARDS]?.let { decodeCards(it) } ?: emptyList(),
             homeSections = HomeSection.entries.filter { section ->
                 map[SECTION_PREFIX + section.key]?.toBooleanStrictOrNull() ?: true
             }.toSet(),
@@ -78,6 +81,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
     suspend fun saveAppLock(enabled: Boolean) = put(KEY_APP_LOCK, enabled.toString())
 
     suspend fun saveLoans(loans: List<Loan>) = put(KEY_LOANS, encodeLoans(loans))
+
+    suspend fun saveCards(cards: List<CreditCard>) = put(KEY_CARDS, encodeCards(cards))
 
     suspend fun saveHomeSection(section: HomeSection, shown: Boolean) =
         put(SECTION_PREFIX + section.key, shown.toString())
@@ -130,6 +135,43 @@ class AppDataRepository(private val dao: KeyValueDao) {
         return List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
             Category(name = o.getString("name"), typeId = o.getString("typeId"))
+        }
+    }
+
+    private fun encodeCards(cards: List<CreditCard>): String {
+        val arr = JSONArray()
+        cards.forEach { c ->
+            arr.put(
+                JSONObject()
+                    .put("id", c.id)
+                    .put("name", c.name)
+                    .put("bank", c.bank)
+                    .put("last4", c.last4)
+                    .put("limit", c.creditLimit)
+                    .put("statement", c.statementDay)
+                    .put("due", c.dueDay)
+                    .put("outstanding", c.outstandingAmount)
+                    .put("asOf", c.outstandingAsOfEpochDay)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeCards(json: String): List<CreditCard> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            CreditCard(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                bank = o.optString("bank", ""),
+                last4 = o.optString("last4", ""),
+                creditLimit = o.getDouble("limit"),
+                statementDay = o.getInt("statement"),
+                dueDay = o.getInt("due"),
+                outstandingAmount = o.optDouble("outstanding", 0.0),
+                outstandingAsOfEpochDay = o.getLong("asOf")
+            )
         }
     }
 
@@ -227,6 +269,7 @@ class AppDataRepository(private val dao: KeyValueDao) {
         const val KEY_ONBOARDED = "onboarded"
         const val KEY_APP_LOCK = "app_lock_enabled"
         const val KEY_LOANS = "loans"
+        const val KEY_CARDS = "credit_cards"
         const val KEY_THEME = "theme_mode"
         const val SECTION_PREFIX = "home_section_"
     }
