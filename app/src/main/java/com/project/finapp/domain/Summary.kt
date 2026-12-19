@@ -10,12 +10,13 @@ data class Summary(
     val available: Double
 )
 
-// Counts tracked money up to and including today.
-// Entries marked balanceExcluded (EMIs paid before tracking started) are skipped.
-// Money in adds to the balance; money out subtracts from it.
+// Card bill payments are transfers from an account to a card, so they're left out of
+// the totals and the available balance. Their effect shows up in account balances and card dues.
 fun summarize(txs: List<Transaction>, types: List<TransactionType>): Summary {
     val today = LocalDate.now()
-    val directions = types.associate { it.id to it.direction }
+    val directions = types
+        .filter { it.id != TransactionType.CARD_PAYMENT }
+        .associate { it.id to it.direction }
     val totals = mutableMapOf<String, Double>()
     var available = 0.0
 

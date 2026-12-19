@@ -65,7 +65,9 @@ fun forecast(
 ): Forecast {
     val range = period.range(today)
     val typesById = types.associateBy { it.id }
-    val directions = types.associate { it.id to it.direction }
+    val directions = types
+        .filter { it.id != TransactionType.CARD_PAYMENT }
+        .associate { it.id to it.direction }
 
     // Scheduled occurrences from tomorrow through the end of the period
     val scheduled = txs.flatMap { t ->

@@ -30,7 +30,9 @@ import com.project.finapp.ui.theme.RED
 fun BalanceScreen(txs: List<Transaction>, state: AppState, onBack: () -> Unit) {
     val summary = remember(txs, state.types) { summarize(txs, state.types) }
     val inTypes = state.types.filter { it.direction == Direction.IN }
-    val outTypes = state.types.filter { it.direction == Direction.OUT }
+    val outTypes = state.types.filter {
+        it.direction == Direction.OUT && it.id != TransactionType.CARD_PAYMENT
+    }
     val totalIn = inTypes.sumOf { summary.totalsByType[it.id] ?: 0.0 }
     val totalOut = outTypes.sumOf { summary.totalsByType[it.id] ?: 0.0 }
 

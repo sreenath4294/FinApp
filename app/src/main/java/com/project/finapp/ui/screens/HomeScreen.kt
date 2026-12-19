@@ -37,6 +37,7 @@ import com.project.finapp.ui.components.RowActionsMenu
 import com.project.finapp.ui.components.SortToggle
 import com.project.finapp.ui.components.SwipeToDeleteRow
 import com.project.finapp.ui.components.UpcomingRow
+import com.project.finapp.ui.components.AccountsCard
 import com.project.finapp.ui.dialogs.AddTransactionDialog
 import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
 import com.project.finapp.ui.dialogs.EditEntryRouter
@@ -53,7 +54,8 @@ fun HomeScreen(
     onOpenTransactions: () -> Unit,
     onOpenScheduled: () -> Unit,
     onOpenLoans: () -> Unit,
-    onOpenCards: () -> Unit
+    onOpenCards: () -> Unit,
+    onOpenAccounts: () -> Unit
 ) {
     val txs by vm.txs.collectAsState()
     val state by vm.appState.collectAsState()
@@ -118,6 +120,16 @@ fun HomeScreen(
             }
             if (HomeSection.CARDS in shown) {
                 item { CreditCardsCard(cards = state.cards, txs = txs, onClick = onOpenCards) }
+            }
+            if (HomeSection.ACCOUNTS in shown) {
+                item {
+                    AccountsCard(
+                        accounts = state.accounts,
+                        txs = txs,
+                        types = state.types,
+                        onClick = onOpenAccounts
+                    )
+                }
             }
 
             item { SectionHeader("Coming up", onClick = onOpenForecast) }
@@ -199,6 +211,8 @@ fun HomeScreen(
             loans = state.loans,
             types = state.types,
             categories = state.categories,
+            cards = state.cards,
+            accounts = state.accounts,
             vm = vm,
             onClose = { editingId = null }
         )

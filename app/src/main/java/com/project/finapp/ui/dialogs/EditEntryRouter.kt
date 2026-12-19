@@ -1,6 +1,7 @@
 package com.project.finapp.ui.dialogs
 
 import androidx.compose.runtime.Composable
+import com.project.finapp.data.model.BankAccount
 import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Loan
@@ -16,6 +17,7 @@ fun EditEntryRouter(
     types: List<TransactionType>,
     categories: List<Category>,
     cards: List<CreditCard> = emptyList(),
+    accounts: List<BankAccount> = emptyList(),
     vm: FinanceViewModel,
     onClose: () -> Unit
 ) {
@@ -44,6 +46,7 @@ fun EditEntryRouter(
         types = types,
         categories = categories,
         cards = cards,
+        accounts = accounts,
         onDismiss = onClose,
         onSave = { entry ->
             vm.updateTransaction(entry)

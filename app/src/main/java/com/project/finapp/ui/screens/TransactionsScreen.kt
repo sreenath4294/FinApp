@@ -77,6 +77,7 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
         .sumOf { it.source.amount }
     val expenses = monthOcc
         .filter { directionOf(it.source.type, typesById) == Direction.OUT }
+        .filter { it.source.type != TransactionType.CARD_PAYMENT }
         .sumOf { it.source.amount }
     val net = income - expenses
 
@@ -203,6 +204,7 @@ fun TransactionsScreen(vm: FinanceViewModel, onBack: () -> Unit) {
             types = state.types,
             categories = state.categories,
             cards = state.cards,
+            accounts = state.accounts,
             vm = vm,
             onClose = { editingId = null }
         )

@@ -12,8 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.project.finapp.data.model.BankAccount
 import com.project.finapp.data.model.Category
 import com.project.finapp.data.model.CreditCard
+import com.project.finapp.data.model.Direction
 import com.project.finapp.data.model.Frequency
 import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.Transaction
@@ -40,6 +42,7 @@ fun AddTransactionDialog(
     categories: List<Category>,
     loans: List<Loan> = emptyList(),
     cards: List<CreditCard> = emptyList(),
+    accounts: List<BankAccount> = emptyList(),
     onAdvance: ((Loan, Transaction) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (Transaction) -> Unit
@@ -58,17 +61,26 @@ fun AddTransactionDialog(
     var category by remember { mutableStateOf(initial?.category ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var date by remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
+    var accountId by remember { mutableStateOf(initial?.accountId) }
     var cardId by remember { mutableStateOf(initial?.cardId) }
     var advanceOn by remember { mutableStateOf(false) }
     var advanceLoanId by remember { mutableStateOf<String?>(null) }
 
+    val typeObj = types.firstOrNull { it.id == type }
+    val isPayment = type == TransactionType.CARD_PAYMENT
+    val isIn = typeObj?.direction == Direction.IN
+    val canUseCard = type == TransactionType.EXPENSE
+    val hasSources = accounts.isNotEmpty() || (canUseCard && cards.isNotEmpty())
+
     val parsed = amount.toDoubleOrNull()
     val selectedLoan = loans.firstOrNull { it.id == advanceLoanId }
-    val valid = parsed != null && parsed > 0 && (!advanceOn || selectedLoan != null)
+    val paymentReady = !isPayment || (cardId != null && accountId != null)
+    val valid = parsed != null && parsed > 0 &&
+            (!advanceOn || selectedLoan != null) && paymentReady
+
     val suggestions = remember(type, categories) {
         categories.filter { it.typeId == type }.map { it.name }
     }
-    val showCards = !advanceOn && type == TransactionType.EXPENSE && cards.isNotEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -77,6 +89,7 @@ fun AddTransactionDialog(
             Text(
                 when {
                     advanceOn -> "Loan advance payment"
+                    isPayment -> "Credit card payment"
                     editing -> "Edit entry"
                     else -> "New entry"
                 },
@@ -151,7 +164,92 @@ fun AddTransactionDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (!advanceOn) {
+                // Card bill payment: choose the card being paid and the account paying it
+                if (!advanceOn && isPayment) {
+                    Text(
+                        "Credit card to pay",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (cards.isEmpty()) {
+                        Text(
+                            "Add a credit card first in Home → Credit cards.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cards.forEach { c ->
+                            FilterChip(
+                                selected = cardId == c.id,
+                                onClick = { cardId = c.id },
+                                label = { Text(c.name) }
+                            )
+                        }
+                    }
+                    Text(
+                        "Paid from account",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (accounts.isEmpty()) {
+                        Text(
+                            "Add a bank account first in Home → Bank accounts.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accounts.forEach { a ->
+                            FilterChip(
+                                selected = accountId == a.id,
+                                onClick = { accountId = a.id },
+                                label = { Text(a.name) }
+                            )
+                        }
+                    }
+                } else if (!advanceOn && hasSources) {
+                    // Regular entry: cash, an account, or (for expenses) a card
+                    Text(
+                        if (isIn) "Received in" else "Paid from",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = accountId == null && cardId == null,
+                            onClick = {
+                                accountId = null
+                                cardId = null
+                            },
+                            label = { Text("Cash / other") }
+                        )
+                        accounts.forEach { a ->
+                            FilterChip(
+                                selected = accountId == a.id,
+                                onClick = {
+                                    accountId = a.id
+                                    cardId = null
+                                },
+                                label = { Text(a.name) }
+                            )
+                        }
+                        if (canUseCard) {
+                            cards.forEach { c ->
+                                FilterChip(
+                                    selected = cardId == c.id,
+                                    onClick = {
+                                        cardId = c.id
+                                        accountId = null
+                                    },
+                                    label = { Text(c.name) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!advanceOn && !isPayment) {
                     OutlinedTextField(
                         value = category,
                         onValueChange = { category = it },
@@ -170,34 +268,12 @@ fun AddTransactionDialog(
                             }
                         }
                     } else {
-                        val typeName = types.firstOrNull { it.id == type }?.name ?: "this type"
+                        val typeName = typeObj?.name ?: "this type"
                         Text(
                             "No categories saved for $typeName yet. Add them in Settings → Categories.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                }
-
-                if (showCards) {
-                    Text(
-                        "Paid with",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = cardId == null,
-                            onClick = { cardId = null },
-                            label = { Text("Cash / bank") }
-                        )
-                        cards.forEach { c ->
-                            FilterChip(
-                                selected = cardId == c.id,
-                                onClick = { cardId = c.id },
-                                label = { Text(c.name) }
-                            )
-                        }
                     }
                 }
 
@@ -216,7 +292,7 @@ fun AddTransactionDialog(
                 )
                 DatePickerField(dateMillis = date, onDateChange = { date = it })
 
-                if (!advanceOn) {
+                if (!advanceOn && !isPayment) {
                     Text(
                         if (freq == Frequency.NONE) "One-time entry, dated on the day you pick"
                         else "Repeats starting on the date you pick",
@@ -246,34 +322,53 @@ fun AddTransactionDialog(
                 onClick = {
                     val amt = parsed ?: return@TextButton
                     val loanSel = selectedLoan
-                    if (advanceOn && loanSel != null && onAdvance != null) {
-                        onAdvance(
-                            loanSel,
-                            Transaction(
-                                type = TransactionType.EXPENSE,
-                                amount = amt,
-                                category = LOAN_CATEGORY_PREFIX + loanSel.name,
-                                note = note.ifBlank { "Advance payment" },
-                                date = date
+                    when {
+                        advanceOn && loanSel != null && onAdvance != null -> {
+                            onAdvance(
+                                loanSel,
+                                Transaction(
+                                    type = TransactionType.EXPENSE,
+                                    amount = amt,
+                                    category = LOAN_CATEGORY_PREFIX + loanSel.name,
+                                    note = note.ifBlank { "Advance payment" },
+                                    date = date
+                                )
                             )
-                        )
-                    } else {
-                        onSave(
-                            Transaction(
-                                id = initial?.id ?: 0L,
-                                type = type,
-                                amount = amt,
-                                category = category.ifBlank {
-                                    types.firstOrNull { it.id == type }?.name ?: type
-                                },
-                                note = note,
-                                date = date,
-                                frequency = freq,
-                                nextDue = if (freq == Frequency.NONE) null else date,
-                                skippedDates = initial?.skippedDates ?: "",
-                                cardId = if (type == TransactionType.EXPENSE) cardId else null
+                        }
+                        isPayment -> {
+                            val card = cards.firstOrNull { it.id == cardId }
+                            onSave(
+                                Transaction(
+                                    id = initial?.id ?: 0L,
+                                    type = TransactionType.CARD_PAYMENT,
+                                    amount = amt,
+                                    category = "Card payment · " + (card?.name ?: ""),
+                                    note = note,
+                                    date = date,
+                                    accountId = accountId,
+                                    cardId = cardId
+                                )
                             )
-                        )
+                        }
+                        else -> {
+                            onSave(
+                                Transaction(
+                                    id = initial?.id ?: 0L,
+                                    type = type,
+                                    amount = amt,
+                                    category = category.ifBlank {
+                                        typeObj?.name ?: type
+                                    },
+                                    note = note,
+                                    date = date,
+                                    frequency = freq,
+                                    nextDue = if (freq == Frequency.NONE) null else date,
+                                    skippedDates = initial?.skippedDates ?: "",
+                                    accountId = accountId,
+                                    cardId = if (canUseCard) cardId else null
+                                )
+                            )
+                        }
                     }
                     onDismiss()
                 }
