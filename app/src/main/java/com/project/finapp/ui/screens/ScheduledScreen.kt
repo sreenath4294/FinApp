@@ -22,6 +22,7 @@ import com.project.finapp.ui.components.UpcomingRow
 import com.project.finapp.ui.dialogs.AddTransactionDialog
 import com.project.finapp.ui.dialogs.DeleteOccurrenceDialog
 import com.project.finapp.ui.dialogs.EditEntryRouter
+import com.project.finapp.ui.dialogs.AddEntryFab
 import com.project.finapp.viewmodel.FinanceViewModel
 
 @Composable
@@ -29,7 +30,6 @@ fun ScheduledScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     val txs by vm.txs.collectAsState()
     val state by vm.appState.collectAsState()
 
-    var showAdd by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<Occurrence?>(null) }
     var selectedType by remember { mutableStateOf<String?>(null) }
@@ -45,13 +45,7 @@ fun ScheduledScreen(vm: FinanceViewModel, onBack: () -> Unit) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Add entry") }
-            )
-        }
+        floatingActionButton = { AddEntryFab(vm) }
     ) { pad ->
         Column(
             Modifier
@@ -108,20 +102,6 @@ fun ScheduledScreen(vm: FinanceViewModel, onBack: () -> Unit) {
                 }
             }
         }
-    }
-
-    if (showAdd) {
-        AddTransactionDialog(
-            types = state.types,
-            categories = state.categories,
-            loans = state.loans,
-            onAdvance = { loan, tx -> vm.addLoanAdvance(loan, tx) },
-            onDismiss = { showAdd = false },
-            onSave = { entry ->
-                vm.addTransaction(entry)
-                showAdd = false
-            }
-        )
     }
 
     editingId?.let { id ->

@@ -27,6 +27,8 @@ fun EditEntryRouter(
     if (loan != null) {
         LoanDialog(
             initial = loan,
+            accounts = accounts,
+            cards = cards,
             onDismiss = onClose,
             onSave = { updated ->
                 vm.updateLoan(updated)
