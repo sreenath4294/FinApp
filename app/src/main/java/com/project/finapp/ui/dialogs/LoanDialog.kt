@@ -12,9 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.project.finapp.data.model.BankAccount
+import com.project.finapp.data.model.CreditCard
 import com.project.finapp.data.model.Loan
 import com.project.finapp.data.model.LoanAdvance
-import com.project.finapp.domain.MAX_TENURE_MONTHS
 import com.project.finapp.domain.MAX_TENURE_MONTHS
 import com.project.finapp.domain.label
 import com.project.finapp.domain.ledger
@@ -47,6 +48,8 @@ private fun Double.plainText(): String =
 @Composable
 fun LoanDialog(
     initial: Loan? = null,
+    accounts: List<BankAccount> = emptyList(),
+    cards: List<CreditCard> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (Loan) -> Unit
 ) {
@@ -54,6 +57,10 @@ fun LoanDialog(
     val currentMonth = YearMonth.from(today)
     val initialSanction = parseMonth(initial?.sanctionMonth)
     val initialStart = parseMonth(initial?.repaymentStartMonth)
+
+    // Source of payment
+    var sourceAccountId by remember { mutableStateOf(initial?.accountId) }
+    var sourceCardId by remember { mutableStateOf(initial?.cardId) }
 
     // Basic details
     var name by remember { mutableStateOf(initial?.name ?: "") }
@@ -86,8 +93,7 @@ fun LoanDialog(
             addAll(
                 initial?.advances?.map {
                     AdvanceRow(parseMonth(it.month), it.amount.plainText(), it.txId, it.epochDay)
-                }
-                    ?: emptyList()
+                } ?: emptyList()
             )
         }
     }
@@ -109,13 +115,12 @@ fun LoanDialog(
         paidTillLastMonth(effectiveStart, it.tenure, missedNow.toSet(), today)
     } ?: 0
 
-    // Explains what's missing or wrong with the EMI and tenure inputs
     val hint: String? = when {
         eVal == null && tVal == null ->
             "Enter the monthly EMI or the number of EMIs. At least one is needed."
         pVal == null || rVal == null -> "Enter the loan amount and interest rate."
         terms != null -> null
-        eVal != null && tVal == null && pVal != null && rVal != null ->
+        eVal != null && pVal != null && rVal != null ->
             "EMI must be more than the monthly interest of ${money(monthlyInterest(pVal, rVal))}."
         else -> "Check the number of EMIs (1 to $MAX_TENURE_MONTHS)."
     }
@@ -158,7 +163,9 @@ fun LoanDialog(
             advances = adv,
             countPastEmisInBalance = countPast,
             seriesTxId = initial?.seriesTxId,
-            paidTxIds = initial?.paidTxIds ?: emptyList()
+            paidTxIds = initial?.paidTxIds ?: emptyList(),
+            accountId = sourceAccountId,
+            cardId = sourceCardId
         )
     }
 
@@ -177,6 +184,49 @@ fun LoanDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
+                // ----- Paid from -----
+                Text(
+                    "Paid from",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = sourceAccountId == null && sourceCardId == null,
+                        onClick = {
+                            sourceAccountId = null
+                            sourceCardId = null
+                        },
+                        label = { Text("Cash / other") }
+                    )
+                    accounts.forEach { a ->
+                        FilterChip(
+                            selected = sourceAccountId == a.id,
+                            onClick = {
+                                sourceAccountId = a.id
+                                sourceCardId = null
+                            },
+                            label = { Text(a.name) }
+                        )
+                    }
+                    cards.forEach { c ->
+                        FilterChip(
+                            selected = sourceCardId == c.id,
+                            onClick = {
+                                sourceCardId = c.id
+                                sourceAccountId = null
+                            },
+                            label = { Text(c.name) }
+                        )
+                    }
+                }
+                Text(
+                    "Each EMI is paid from this source. A card-paid EMI adds to that card's outstanding.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // ----- Loan details -----
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -254,7 +304,6 @@ fun LoanDialog(
                     value = sanctionVal,
                     onValueChange = { picked ->
                         sanction = picked
-                        // Picking a sanction month makes repayment start in the same month by default
                         sameAsSanction = picked != null
                     },
                     allowClear = true
@@ -428,7 +477,8 @@ fun LoanDialog(
                                 MonthField(
                                     label = "Paid in",
                                     value = row.month,
-                                    onValueChange = { advances[i] = row.copy(month = it, epochDay = null) },                                    allowClear = true
+                                    onValueChange = { advances[i] = row.copy(month = it, epochDay = null) },
+                                    allowClear = true
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedTextField(

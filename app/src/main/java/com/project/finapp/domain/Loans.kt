@@ -77,7 +77,9 @@ fun Loan.seriesEntry(today: LocalDate): Transaction = Transaction(
     date = emiDate(repaymentStart()).toStartOfDayMillis(),
     frequency = Frequency.MONTHLY,
     skippedDates = seriesSkipDates(today).joinToString(","),
-    endDate = emiDate(dueMonths().last()).toEpochDay()
+    endDate = emiDate(dueMonths().last()).toEpochDay(),
+    accountId = accountId,
+    cardId = cardId
 )
 
 // A one-time expense for a paid EMI, dated on the EMI date (or today if that date is still ahead).
@@ -93,7 +95,9 @@ fun Loan.paidEntry(m: YearMonth, today: LocalDate): Transaction {
         category = LOAN_CATEGORY_PREFIX + name,
         note = if (isHistory) "Loan EMI paid (history)" else "Loan EMI paid",
         date = day.toStartOfDayMillis(),
-        balanceExcluded = isHistory && !countPastEmisInBalance
+        balanceExcluded = isHistory && !countPastEmisInBalance,
+        accountId = accountId,
+        cardId = cardId
     )
 }
 
@@ -164,6 +168,8 @@ fun Loan.advanceEntry(a: LoanAdvance): Transaction {
         amount = a.amount,
         category = LOAN_CATEGORY_PREFIX + name,
         note = "Advance payment",
-        date = day.toStartOfDayMillis()
+        date = day.toStartOfDayMillis(),
+        accountId = accountId,
+        cardId = cardId
     )
 }

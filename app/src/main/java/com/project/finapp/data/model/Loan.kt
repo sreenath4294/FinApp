@@ -1,12 +1,9 @@
 package com.project.finapp.data.model
 
 data class LoanAdvance(
-    // "yyyy-MM"
     val month: String,
     val amount: Double,
-    // Id of the Transaction that records this advance
     val txId: Long? = null,
-    // Exact date as an epoch day. Null means the 1st of the month.
     val epochDay: Long? = null
 )
 
@@ -25,5 +22,8 @@ data class Loan(
     val advances: List<LoanAdvance> = emptyList(),
     val countPastEmisInBalance: Boolean = false,
     val seriesTxId: Long? = null,
-    val paidTxIds: List<Long> = emptyList()
+    val paidTxIds: List<Long> = emptyList(),
+    // Account or card the EMIs are paid from. Null means cash / other.
+    val accountId: String? = null,
+    val cardId: String? = null
 )

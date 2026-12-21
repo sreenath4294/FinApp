@@ -292,6 +292,8 @@ class AppDataRepository(private val dao: KeyValueDao) {
                     .put("countPast", l.countPastEmisInBalance)
                     .put("series", l.seriesTxId ?: JSONObject.NULL)
                     .put("paidTx", paidTx)
+                    .put("accountId", l.accountId ?: JSONObject.NULL)
+                    .put("cardId", l.cardId ?: JSONObject.NULL)
             )
         }
         return arr.toString()
@@ -334,7 +336,9 @@ class AppDataRepository(private val dao: KeyValueDao) {
                 countPastEmisInBalance = o.optBoolean("countPast", false),
                 seriesTxId = if (o.isNull("series")) null else o.getLong("series"),
                 paidTxIds = paidArr?.let { a -> List(a.length()) { idx -> a.getLong(idx) } }
-                    ?: emptyList()
+                    ?: emptyList(),
+                accountId = if (o.isNull("accountId")) null else o.getString("accountId"),
+                cardId = if (o.isNull("cardId")) null else o.getString("cardId")
             )
         }
     }

@@ -117,6 +117,8 @@ fun LoansScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     if (showAdd) {
         LoanDialog(
             onDismiss = { showAdd = false },
+            accounts = state.accounts,
+            cards = state.cards,
             onSave = {
                 vm.addLoan(it)
                 showAdd = false
@@ -127,6 +129,8 @@ fun LoansScreen(vm: FinanceViewModel, onBack: () -> Unit) {
     editing?.let { loan ->
         LoanDialog(
             initial = loan,
+            accounts = state.accounts,
+            cards = state.cards,
             onDismiss = { editing = null },
             onSave = {
                 vm.updateLoan(it)
