@@ -17,6 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.project.finapp.ui.tour.TourPrefs
+import com.project.finapp.ui.tour.TourScreen
 import com.project.finapp.viewmodel.FinanceViewModel
 
 sealed class Route {
@@ -36,17 +39,20 @@ sealed class Route {
 
 @Composable
 fun AppRoot(vm: FinanceViewModel) {
+    val context = LocalContext.current
     val state by vm.appState.collectAsState()
     val txs by vm.txs.collectAsState()
     var route by remember { mutableStateOf<Route>(Route.Home) }
     // Stays unlocked through rotation; a fresh app launch locks again
     var unlocked by rememberSaveable { mutableStateOf(false) }
+    // Shows the tour once after setup. Settings can replay it.
+    var showTour by rememberSaveable { mutableStateOf(!TourPrefs.isDone(context)) }
 
     val ready = state.loaded && state.onboarded
     val locked = ready && state.appLockEnabled && !unlocked
     val isMainTab = route == Route.Home || route == Route.Profile || route == Route.Settings
 
-    BackHandler(enabled = ready && !locked && !isMainTab) {
+    BackHandler(enabled = ready && !locked && !showTour && !isMainTab) {
         route = when (route) {
             Route.Categories, Route.Types -> Route.Settings
             else -> Route.Home
@@ -64,6 +70,11 @@ fun AppRoot(vm: FinanceViewModel) {
         }
 
         locked -> LockScreen(onUnlocked = { unlocked = true })
+
+        showTour -> TourScreen(onFinish = {
+            TourPrefs.setDone(context, true)
+            showTour = false
+        })
 
         else -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
@@ -127,7 +138,8 @@ fun AppRoot(vm: FinanceViewModel) {
                         onToggleAppLock = { vm.setAppLock(it) },
                         onHomeSection = { section, shown -> vm.setHomeSection(section, shown) },
                         onThemeMode = { vm.setThemeMode(it) },
-                        onIncludeLiabilities = { vm.setIncludeLiabilities(it) }
+                        onIncludeLiabilities = { vm.setIncludeLiabilities(it) },
+                        onReplayTour = { showTour = true }
                     )
 
                     Route.Categories -> CategoriesScreen(
