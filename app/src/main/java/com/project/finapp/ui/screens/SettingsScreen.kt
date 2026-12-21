@@ -1,7 +1,9 @@
 package com.project.finapp.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,9 +18,6 @@ import com.project.finapp.domain.ForecastPeriod
 import com.project.finapp.security.phoneHasScreenLock
 import com.project.finapp.security.requestDeviceAuth
 import com.project.finapp.ui.dialogs.CurrencyDialog
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import com.project.finapp.config.ThemeMode
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -29,8 +28,9 @@ fun SettingsScreen(
     onForecastPeriod: (ForecastPeriod) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onHomeSection: (HomeSection, Boolean) -> Unit,
-    onThemeMode: (ThemeMode) -> Unit,
-    onIncludeLiabilities: (Boolean) -> Unit
+    onThemeMode: (com.project.finapp.config.ThemeMode) -> Unit,
+    onIncludeLiabilities: (Boolean) -> Unit,
+    onReplayTour: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as FragmentActivity
@@ -72,6 +72,11 @@ fun SettingsScreen(
             onClick = { onOpen(Route.Types) }
         )
         SettingsItem(
+            title = "App tour",
+            subtitle = "Replay the walkthrough of every feature.",
+            onClick = onReplayTour
+        )
+        SettingsItem(
             title = "Currency",
             subtitle = "Current: ${state.currency}",
             onClick = { editingCurrency = true }
@@ -80,6 +85,7 @@ fun SettingsScreen(
             enabled = state.appLockEnabled,
             onToggle = { changeAppLock(it) }
         )
+
         AppearanceCard(mode = state.themeMode, onMode = onThemeMode)
 
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
